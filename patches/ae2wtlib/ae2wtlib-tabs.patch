@@ -1,9 +1,9 @@
 diff --git a/src/main/java/de/mari_023/ae2wtlib/client/PatternEncodeRequest.java b/src/main/java/de/mari_023/ae2wtlib/client/PatternEncodeRequest.java
 new file mode 100644
-index 0000000..1c1716e
+index 0000000..6d88a2a
 --- /dev/null
 +++ b/src/main/java/de/mari_023/ae2wtlib/client/PatternEncodeRequest.java
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,96 @@
 +package de.mari_023.ae2wtlib.client;
 +
 +import java.util.List;
@@ -13,6 +13,7 @@ index 0000000..1c1716e
 +
 +import net.minecraft.client.Minecraft;
 +import net.minecraft.client.gui.screens.Screen;
++import net.minecraft.network.chat.Component;
 +import net.minecraft.world.inventory.AbstractContainerMenu;
 +import net.minecraft.world.item.ItemStack;
 +import net.minecraft.world.item.crafting.Recipe;
@@ -37,7 +38,7 @@ index 0000000..1c1716e
 + */
 +@Mod.EventBusSubscriber(modid = AE2wtlib.MOD_NAME, value = Dist.CLIENT)
 +public final class PatternEncodeRequest {
-+    private static final int TIMEOUT_TICKS = 100;
++    private static final int TIMEOUT_TICKS = 300;
 +    /** let the client item repository arrive first: AE2 uses it to pick the best ingredient */
 +    private static final int SETTLE_TICKS = 3;
 +
@@ -73,6 +74,9 @@ index 0000000..1c1716e
 +            return;
 +        if (++request.ticks()[0] > TIMEOUT_TICKS) {
 +            pending = null;
++            if (Minecraft.getInstance().player != null)
++                Minecraft.getInstance().player.displayClientMessage(
++                        Component.literal("Recipe not applied: terminal switch took too long"), true);
 +            return;
 +        }
 +
@@ -193,10 +197,10 @@ index 0000000..f406308
 +}
 diff --git a/src/main/java/de/mari_023/ae2wtlib/client/TerminalTabs.java b/src/main/java/de/mari_023/ae2wtlib/client/TerminalTabs.java
 new file mode 100644
-index 0000000..b381195
+index 0000000..c1f9d69
 --- /dev/null
 +++ b/src/main/java/de/mari_023/ae2wtlib/client/TerminalTabs.java
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,195 @@
 +package de.mari_023.ae2wtlib.client;
 +
 +import java.lang.reflect.Field;
@@ -242,6 +246,10 @@ index 0000000..b381195
 + */
 +@Mod.EventBusSubscriber(modid = AE2wtlib.MOD_NAME, value = Dist.CLIENT)
 +public final class TerminalTabs {
++    private static final long SWITCH_WAIT_MS = 8000;
++    private static int switchFromMenuId = -1;
++    private static long switchStartedAt;
++
 +    private static final Set<Screen> DONE = Collections.newSetFromMap(new WeakHashMap<>());
 +
 +    private TerminalTabs() {
@@ -306,6 +314,8 @@ index 0000000..b381195
 +     * @return false if nothing was sent (not a universal terminal, target not installed, current unknown)
 +     */
 +    public static boolean switchTo(AEBaseMenu menu, String target) {
++        if (isSwitching(menu))
++            return true; // a switch from this menu is already on its way, its hops would be counted twice
 +        List<String> installed = installedTerminals(menu);
 +        String current = currentTerminal(menu, installed);
 +        if (current == null || !installed.contains(target))
@@ -319,7 +329,14 @@ index 0000000..b381195
 +        int hops = backwards ? count - forward : forward;
 +        for (int i = 0; i < hops; i++)
 +            ClientNetworkManager.sendToServer(new CycleTerminalPacket(backwards));
++        switchFromMenuId = menu.containerId;
++        switchStartedAt = System.currentTimeMillis();
 +        return true;
++    }
++
++    /** True from sending a switch until the new menu replaces {@code menu} (or a few seconds pass). */
++    public static boolean isSwitching(AEBaseMenu menu) {
++        return switchFromMenuId == menu.containerId && System.currentTimeMillis() - switchStartedAt < SWITCH_WAIT_MS;
 +    }
 +
 +    private static void switchTo(AEBaseScreen<?> screen, String target) {
@@ -483,10 +500,10 @@ index 0000000..796b7c0
 +}
 diff --git a/src/main/java/de/mari_023/ae2wtlib/reijei/EncodeInPatternTerminalTransfer.java b/src/main/java/de/mari_023/ae2wtlib/reijei/EncodeInPatternTerminalTransfer.java
 new file mode 100644
-index 0000000..75916b6
+index 0000000..61c196a
 --- /dev/null
 +++ b/src/main/java/de/mari_023/ae2wtlib/reijei/EncodeInPatternTerminalTransfer.java
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,154 @@
 +package de.mari_023.ae2wtlib.reijei;
 +
 +import java.util.ArrayList;
@@ -575,14 +592,17 @@ index 0000000..75916b6
 +            return helper.createInternalError(); // no button
 +        }
 +
-+        // Shift on a crafting-table recipe = AE2's own crafting grid fill (stock behaviour, incl. its previews)
-+        if ((maxTransfer || Screen.hasShiftDown()) && fallback != null && recipeBase instanceof CraftingRecipe crafting)
++        // Shift or Ctrl (AE2's craft-missing) on a crafting-table recipe = AE2's own crafting grid fill (stock
++        // behaviour, incl. its previews)
++        if ((maxTransfer || Screen.hasShiftDown() || Screen.hasControlDown()) && fallback != null && recipeBase instanceof CraftingRecipe crafting)
 +            return fallback.transferRecipe(menu, crafting, slotsView, player, maxTransfer, doTransfer);
 +
 +        Recipe<?> recipe = recipeBase instanceof Recipe<?> r ? r : null;
 +        boolean craftingRecipe = EncodingHelper.isSupportedCraftingRecipe(recipe);
 +        if (craftingRecipe && recipe != null && !recipe.canCraftInDimensions(3, 3))
 +            return helper.createUserErrorWithTooltip(ItemModText.RECIPE_TOO_LARGE.text());
++        if (doTransfer && TerminalTabs.isSwitching(aeMenu))
++            return null; // a switch is already on its way, do not start a second one
 +        if (!doTransfer) {
 +            List<Component> lines = new ArrayList<>();
 +            lines.add(Component.translatable("gui.ae2wtlib.jei_encode.tooltip"));
@@ -704,7 +724,7 @@ index 6ebca17..692b2f9 100644
    "injectors": {
      "defaultRequire": 1
 diff --git a/src/main/resources/assets/ae2wtlib/lang/en_us.json b/src/main/resources/assets/ae2wtlib/lang/en_us.json
-index a82eded..0e821d4 100644
+index a82eded..2f0676d 100644
 --- a/src/main/resources/assets/ae2wtlib/lang/en_us.json
 +++ b/src/main/resources/assets/ae2wtlib/lang/en_us.json
 @@ -14,6 +14,8 @@
@@ -712,7 +732,7 @@ index a82eded..0e821d4 100644
    "gui.ae2wtlib.magnetcard.desc.me_no_magnet": "Magnet Off, Pickup to ME",
    "gui.ae2wtlib.cycle_terminal.desc": "Open next Terminal",
 +  "gui.ae2wtlib.jei_encode.tooltip": "Encode in the Pattern Encoding Terminal",
-+  "gui.ae2wtlib.jei_encode.shift_grid": "Shift-click: fill the crafting grid instead",
++  "gui.ae2wtlib.jei_encode.shift_grid": "Shift- or Ctrl-click: use the crafting grid instead",
    "gui.ae2wtlib.magnetcard.hotkey": "Magnet Card: ",
    "gui.ae2wtlib.restock": "Restock: ",
    "gui.ae2wtlib.off": "Off",

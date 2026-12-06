@@ -1,22 +1,34 @@
 diff --git a/src/main/java/com/extendedae_plus/config/ModConfig.java b/src/main/java/com/extendedae_plus/config/ModConfig.java
-index 39c128b4..f2088195 100644
+index 39c128b4..b86c52e2 100644
 --- a/src/main/java/com/extendedae_plus/config/ModConfig.java
 +++ b/src/main/java/com/extendedae_plus/config/ModConfig.java
-@@ -107,6 +107,27 @@ public final class ModConfig {
+@@ -107,6 +107,39 @@ public final class ModConfig {
      })
      public boolean showEncoderPatternPlayer = true;
  
-+    /** Updates and immediately saves the client-only pattern terminal search filter mode. */
-+    @SuppressWarnings("unchecked")
++    /**
++     * Updates the client-only pattern terminal search filter mode and persists ONLY that key
++     * (saving the whole config would also write values synced from a server into the client file).
++     */
 +    public static void setPatternTerminalOnlyShowMatchingPatterns(boolean onlyMatching) {
 +        synchronized (lock) {
-+            if (INSTANCE == null || configHolder == null) {
++            if (INSTANCE == null) {
 +                return;
 +            }
-+            ConfigValue<Boolean> value = (ConfigValue<Boolean>) configHolder.getValueMap()
-+                    .get("patternTerminalOnlyShowMatchingPatternsDefault");
-+            value.set(onlyMatching);
-+            ConfigIO.saveClientValues(configHolder);
++            INSTANCE.patternTerminalOnlyShowMatchingPatternsDefault = onlyMatching;
++            String key = "patternTerminalOnlyShowMatchingPatternsDefault";
++            java.nio.file.Path file = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get()
++                    .resolve(ExtendedAEPlus.MODID + ".yaml");
++            try {
++                String text = java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
++                java.util.regex.Matcher m = java.util.regex.Pattern
++                        .compile("(?m)^" + key + ":[^\r\n]*").matcher(text);
++                String line = key + ": " + onlyMatching;
++                text = m.find() ? m.replaceFirst(java.util.regex.Matcher.quoteReplacement(line))
++                        : text + (text.endsWith("\n") ? "" : "\n") + line + "\n";
++                java.nio.file.Files.writeString(file, text, java.nio.charset.StandardCharsets.UTF_8);
++            } catch (java.io.IOException ignored) {
++            }
 +        }
 +    }
 +
@@ -31,7 +43,7 @@ index 39c128b4..f2088195 100644
      @Configurable.Comment(value = {
              "样板终端默认是否显示槽位",
 diff --git a/src/main/java/com/extendedae_plus/mixin/extendedae/client/gui/GuiExPatternTerminalMixin.java b/src/main/java/com/extendedae_plus/mixin/extendedae/client/gui/GuiExPatternTerminalMixin.java
-index 86c52df5..19892eec 100644
+index 86c52df5..d64687c4 100644
 --- a/src/main/java/com/extendedae_plus/mixin/extendedae/client/gui/GuiExPatternTerminalMixin.java
 +++ b/src/main/java/com/extendedae_plus/mixin/extendedae/client/gui/GuiExPatternTerminalMixin.java
 @@ -5,6 +5,7 @@ import appeng.api.implementations.blockentities.PatternContainerGroup;
@@ -78,7 +90,17 @@ index 86c52df5..19892eec 100644
      @Unique private long currentlyChoicePatterProvider = -1; // 当前选择的样板供应器ID
  
      // 按钮更新/缓存状态，避免每帧重建
-@@ -198,6 +208,10 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
+@@ -187,6 +197,9 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
+     /* ----- Shadow 方法 ----- */
+     @Shadow(remap = false) private void refreshList() {}
+     @Shadow(remap = false) private void resetScrollbar() {}
++    @Shadow(remap = false) private boolean itemStackMatchesSearchTerm(ItemStack itemStack, List<String> filterTokens, boolean checkOut) { return false; }
++    @Shadow(remap = false) @Final private Map<String, Set<Object>> cachedSearches;
++    @Shadow(remap = false) private boolean needsRefresh;
+ 
+     /* ----- 构造注入：创建切换按钮（只设置状态并触发一次 refresh） ----- */
+     @Inject(method = "<init>", at = @At("TAIL"), remap = false)
+@@ -198,6 +211,10 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
          if (eap$lastMergeEmptySlotsState == null) {
              eap$lastMergeEmptySlotsState = ModConfig.INSTANCE.patternTerminalMergeEmptySlotsDefault;
          }
@@ -89,7 +111,7 @@ index 86c52df5..19892eec 100644
          this.eap$showSlots = eap$lastShowSlotsState;
          this.eap$mergeEmptySlots = eap$lastMergeEmptySlotsState;
  
-@@ -231,6 +245,22 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
+@@ -231,6 +248,22 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
              }
          };
  
@@ -112,7 +134,7 @@ index 86c52df5..19892eec 100644
          // 设置按钮提示文本
          this.eap$toggleSlotsButton.setTooltip(Tooltip.create(Component.translatable("gui.expatternprovider.toggle_slots")));
          this.eap$mergeEmptySlotsButton.setTooltip(Tooltip.create(Component.translatable("gui.expatternprovider.merge_empty_slots")));
-@@ -238,6 +268,136 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
+@@ -238,6 +271,163 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
          // 添加到左侧工具栏
          this.addToLeftToolbar(this.eap$toggleSlotsButton);
          this.addToLeftToolbar(this.eap$mergeEmptySlotsButton);
@@ -133,6 +155,15 @@ index 86c52df5..19892eec 100644
 +                        .withStyle(net.minecraft.ChatFormatting.GRAY)));
 +    }
 +
++    /** Filtered rows hold fixed slot indices, so re-filter when a provider's slots change. */
++    @Inject(method = "postIncrementalUpdate", at = @At("TAIL"), remap = false)
++    private void eap$refilterOnIncrementalUpdate(long inventoryId, it.unimi.dsi.fastutil.ints.Int2ObjectMap<ItemStack> slots, CallbackInfo ci) {
++        if (!this.eap$rowSlotIndices.isEmpty()) {
++            this.cachedSearches.clear();
++            this.needsRefresh = true;
++        }
++    }
++
 +    /** True when either search box has text. */
 +    @Unique
 +    private boolean eap$searchActive() {
@@ -150,6 +181,9 @@ index 86c52df5..19892eec 100644
 +        ArrayList<Object> oldRows = (ArrayList<Object>) rows;
 +        ArrayList<Object> newRows = new ArrayList<>();
 +        HashMap<Integer, HighlightButton> newHighlightBtns = new HashMap<>();
++        // same token rules as the stock refreshList, so each slot must satisfy BOTH search boxes
++        List<String> outputTokens = eap$tokenize(this.searchOutField.getValue().trim().toLowerCase());
++        List<String> inputTokens = eap$tokenize(this.searchInField.getValue().trim().toLowerCase());
 +        int i = 0;
 +        while (i < oldRows.size()) {
 +            Object row = oldRows.get(i);
@@ -169,7 +203,12 @@ index 86c52df5..19892eec 100644
 +            ArrayList<Integer> hits = new ArrayList<>();
 +            for (int k = 0; k < inv.size(); k++) {
 +                ItemStack stack = inv.getStackInSlot(k);
-+                if (!stack.isEmpty() && this.matchedStack.contains(stack)) {
++                if (stack.isEmpty()) continue;
++                boolean match = outputTokens.isEmpty() || this.itemStackMatchesSearchTerm(stack, outputTokens, true);
++                if (match && !inputTokens.isEmpty()) {
++                    match = this.itemStackMatchesSearchTerm(stack, inputTokens, false);
++                }
++                if (match) {
 +                    hits.add(k);
 +                }
 +            }
@@ -213,6 +252,16 @@ index 86c52df5..19892eec 100644
 +        this.resetScrollbar();
 +    }
 +
++    /** Same rules as ExtendedAE's FCUtil.tokenize (not present in the dev dependency). */
++    @Unique
++    private static List<String> eap$tokenize(String text) {
++        ArrayList<String> tokens = new ArrayList<>();
++        for (String token : text.trim().toLowerCase().split(" ")) {
++            if (!token.isBlank()) tokens.add(token.trim());
++        }
++        return tokens;
++    }
++
 +    @Unique
 +    private static boolean eap$isSlotsRow(Object row) {
 +        return row.getClass().getName().endsWith(".GuiExPatternTerminal$SlotsRow");
@@ -249,7 +298,7 @@ index 86c52df5..19892eec 100644
      }
  
      @Inject(method = "refreshList", at = @At("HEAD"), remap = false)
-@@ -254,6 +414,10 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
+@@ -254,6 +444,10 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
              );
              this.eap$mergeEmptySlotsButton.setTooltip(Tooltip.create(tooltip));
          }
@@ -260,7 +309,7 @@ index 86c52df5..19892eec 100644
          // 清理并标记需要重建 UI 按钮（但不在此处做重建）
          this.openUIButtons.values().forEach(this::removeWidget);
          this.openUIButtons.clear();
-@@ -266,6 +430,16 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
+@@ -266,6 +460,16 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
       */
      @Inject(method = "refreshList", at = @At("TAIL"), remap = false)
      private void onRefreshListEnd(CallbackInfo ci) {
@@ -277,7 +326,7 @@ index 86c52df5..19892eec 100644
          if (!this.eap$showSlots || this.eap$mergeEmptySlots) {
              try {
                  HashMap<Integer, HighlightButton> newHighlightBtns = new HashMap<>();
-@@ -368,6 +542,9 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
+@@ -368,6 +572,9 @@ public abstract class GuiExPatternTerminalMixin extends AEBaseScreen<AEBaseMenu>
       */
      @Inject(method = "drawFG", at = @At("TAIL"), remap = false)
      private void eap$afterDrawFG(GuiGraphics guiGraphics, int offsetX, int offsetY, int mouseX, int mouseY, CallbackInfo ci) {

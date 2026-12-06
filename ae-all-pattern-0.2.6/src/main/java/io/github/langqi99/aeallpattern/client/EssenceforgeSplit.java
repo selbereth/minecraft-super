@@ -47,30 +47,15 @@ public final class EssenceforgeSplit {
     private static final int[] SET_SIZE = {10, 27, 33, 39, 18, 11};
     private static final java.util.regex.Pattern TIER4_ID =
             java.util.regex.Pattern.compile("essenceforge_tier4_tier([1-6])_seeds");
-    /** Lists the seed sets to publish, e.g. "sets=1,2,3". Missing file: sets 1-3. */
-    private static final java.nio.file.Path CONFIG =
-            net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("aeallpattern-essenceforge.txt");
+    /**
+     * Seed sets to publish. Fixed in the jar on purpose: the catalog lives on the server and every
+     * client that has this jar must produce the same one, otherwise two clients with different
+     * settings re-split it back and forth. Change it by shipping a new jar.
+     */
+    private static final Set<Integer> ENABLED_SETS = Set.of(1, 2, 3, 4, 5);
 
-    /** Seed sets switched on in {@link #CONFIG}. Read on every use so edits apply without a restart. */
     static Set<Integer> enabledSets() {
-        Set<Integer> sets = new java.util.TreeSet<>();
-        try {
-            for (String line : java.nio.file.Files.readAllLines(CONFIG)) {
-                line = line.trim();
-                if (!line.startsWith("sets=")) {
-                    continue;
-                }
-                for (String part : line.substring(5).split(",")) {
-                    part = part.trim();
-                    if (part.matches("[1-6]")) {
-                        sets.add(Integer.parseInt(part));
-                    }
-                }
-            }
-        } catch (java.io.IOException e) {
-            return Set.of(1, 2, 3);
-        }
-        return sets;
+        return ENABLED_SETS;
     }
 
     private static int expectedChildren() {
@@ -158,7 +143,7 @@ public final class EssenceforgeSplit {
         }
         for (AggregateMetadataView.Entry entry : AggregateMetadataView.entries()) {
             if (CONTROLLER.equals(entry.catalystId()) && entry.batchCount() == 1
-                    && entry.recipeCount() > 0 && entry.recipeCount() != expectedChildren()) {
+                    && entry.recipeCount() != expectedChildren()) {
                 if (ClientJeiAggregateScanner.startRefresh(entry)) {
                     AeAllPattern.LOGGER.info("Essenceforge catalog {} has {} children; splitting it again",
                             entry.libraryId(), entry.recipeCount());

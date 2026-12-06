@@ -6,7 +6,7 @@ because the tabs and the JEI "+" use only the stock cycle packet. ExtendedAE sta
 
 SHA-256 of `ae2wtlib-15.3.3-forge-tabs.jar`:
 
-    610d10ea22acf8d4ac6396b34e569a85bbb89343fa3d06e741b6aee5998d57fc
+    7971d2c81c6df120647c1900adcb75d9aca0972f878aed6eccd63317c8fb9800
 
 ## What it adds
 
@@ -14,11 +14,15 @@ SHA-256 of `ae2wtlib-15.3.3-forge-tabs.jar`:
   terminal, with an icon and a name tooltip. The active terminal has a white outline.
 - The old "Open next Terminal" button stays.
 - The three terminals (Crafting, Pattern Encoding, ExtendedAE Extended Pattern Access) share one window
-  position. Their size follows AE2's Terminal Style setting.
+  position. Only these three are size-normalised, and their size follows AE2's Terminal Style setting.
+- A double-click guard: while a terminal switch is pending (up to 8 seconds), further clicks on a tab are
+  ignored.
 - JEI "+" on recipes opened from the universal terminal's Crafting Terminal and Extended Pattern Access
   terminal. Clicking it switches to the Pattern Encoding Terminal and fills in the recipe (crafting or
-  processing). On the Crafting Terminal, Shift+click "+" on a crafting-table recipe fills the crafting
-  grid the old way (AE2's own handler). The tooltip explains this.
+  processing). The "+" waits up to 15 seconds for the switch. If it gives up, it shows "Recipe not applied:
+  terminal switch took too long".
+- On the Crafting Terminal, Shift- or Ctrl-click "+" on a crafting-table recipe fills the crafting grid
+  using AE2's crafting grid. Ctrl is AE2's craft-missing action. The tooltip explains this.
 
 ## What changed
 
@@ -31,8 +35,9 @@ SHA-256 of `ae2wtlib-15.3.3-forge-tabs.jar`:
 ## Status
 
 - Earlier versions were checked in game by the user.
-- Tabs (SHA-256 `610d10ea...`, which includes the tabs verified on 2026-12-05) are verified in game.
-- The JEI "+" feature is installed on the author's client but not yet tested in game.
+- The JEI "+" basic flow (SHA-256 `610d10ea...`) was verified in game by the user.
+- The QA fixes in this build (the double-click guard, the 15-second JEI wait with its message, and the
+  Shift/Ctrl-click crafting grid) compile only. They are not yet tested in game.
 
 ## Install
 

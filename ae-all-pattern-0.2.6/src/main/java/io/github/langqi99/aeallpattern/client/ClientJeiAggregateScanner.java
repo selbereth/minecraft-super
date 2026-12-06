@@ -519,6 +519,10 @@ public final class ClientJeiAggregateScanner {
     private static void upload(List<AggregateRecipe> recipes, ScanTarget target) {
         if (EssenceforgeSplit.CONTROLLER.equals(target.catalystId())) {
             EssenceforgeSplit.logResult(recipes);
+            if (recipes.isEmpty()) {
+                // JEI has not loaded the Essenceforge recipes (yet): never upload an empty catalog.
+                return;
+            }
         }
         if (recipes.isEmpty() && target.replacementLibraryId() == null) {
             show("message.aeallpattern.generator.no_item_recipes");
