@@ -36,7 +36,10 @@ When a player says this, or a variant such as "give me the latest updates", "get
 1. Find the player's instance. CurseForge's default is `%USERPROFILE%\curseforge\minecraft\Instances\<instance>\`, and the instance is the Project Infinity one. If there are several matches or none, ask the player once. Remember the path in your own memory. Never write it to the repo.
 2. `git pull` `main` of `selbereth/minecraft-super` in the local clone. Clone it first if it is missing.
 3. Read the "Patched mods" and "Ready-to-install jars" tables in [README.md](README.md) and each `patches/<mod>/README.md`.
-4. Check that Minecraft is closed. If it is open, ask the player to close it and stop until they do.
+4. Don't check whether Minecraft is running, and don't ask the player to close it: just install the jars. A
+   running game picks up the new version at its next start. If a jar can't be moved because it is in use, leave
+   that mod as it is (don't overwrite the jar, add a second jar with the same mod id, or stop any process) and
+   tell the player it was not installed.
 5. For every CLIENT patch in the "Patched mods" table, in the instance's `mods\` folder:
    - Find the mod by its `modId` in `META-INF/mods.toml` inside each jar, not by file name. Every jar in `mods\` with that mod id counts, whatever its name.
    - If the installed mod's `version` differs from the "Replaces stock" column, stop and tell the player. Do not install a patch built for another version.
