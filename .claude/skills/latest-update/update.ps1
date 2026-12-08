@@ -97,9 +97,11 @@ $wanted = @()
 foreach ($row in (Get-TableRows $readme 'Patched mods')) {
     $folder = Get-Code $row[0]
     if ($row[3] -notmatch '^client') { continue }
-    $jars = @(Get-ChildItem (Join-Path $repo $folder) -Filter *.jar)
-    if ($jars.Count -ne 1) { Stop-Update "expected one jar in $folder, found $($jars.Count)." }
-    $wanted += [pscustomobject]@{ Id = Get-Code $row[1]; Jar = $jars[0].FullName; Sha = Get-Code $row[4]; Replaces = $row[2] }
+    # A folder can hold a client and a server jar, so take the one with the row's SHA-256.
+    $sha = Get-Code $row[4]
+    $jars = @(Get-ChildItem (Join-Path $repo $folder) -Filter *.jar | Where-Object { (Get-Sha $_.FullName) -eq $sha })
+    if (-not $jars) { Stop-Update "no jar in $folder has the SHA-256 in its README row." }
+    $wanted += [pscustomobject]@{ Id = Get-Code $row[1]; Jar = $jars[0].FullName; Sha = $sha; Replaces = $row[2] }
 }
 foreach ($row in (Get-TableRows $readme 'Ready-to-install jars')) {
     $jar = Get-Code $row[0]
