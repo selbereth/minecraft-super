@@ -31,6 +31,7 @@ The repo is public, so reading it needs no GitHub account. Only people who push 
 | `patches/compactmekanismmachines` | `compactmekanismmachines` | 0.1.9 | Server only | `62621d14c46e71db5e0b4ea4a659668d2ade3b7fed0d1d07aca2ff8535ca020f` | Server-only fix for Compact Mekanism Machines 0.1.9 (jar plus notes) |
 | `patches/appliedenhancements` | `appliedenhancements` | 1.1.2 | Client | `4917fd0be4cc7152f45cc5f0e076fe372b0e9f551fb7ed92d44248fe99c98228` | Client fix for the AE2 Crafting Tree crash with Applied Enhancements 1.1.2 (jar plus notes) |
 | `patches/ae2wtlib` | `ae2wtlib` | 15.3.3-forge | CLIENT ONLY | `7971d2c81c6df120647c1900adcb75d9aca0972f878aed6eccd63317c8fb9800` | Terminal tabs and JEI "+" for the wireless terminal (jar, source patch, notes) |
+| `patches/ae2wtlib` | `ae2wtlib` | 15.3.3-forge | **SERVER ONLY** | `963a84574d2cd03e72932323f59e0a65b355224304338c6a74dbe549dac5d320` | Restock no longer trims stacks put on Crazy AE2 Addons research pedestals (jar, patcher source, notes). Not tested in game |
 | `patches/extendedae_plus` | `extendedae_plus` | 1.6.3 | CLIENT ONLY | `8594d33503823609a63f054fe8e4946c545c5358090c6054d99f7b47a889f2cd` | Pattern search filter toggle (jar, source patch, notes) |
 
 ## Ready-to-install jars (`releases/`)

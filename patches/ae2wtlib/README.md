@@ -43,3 +43,45 @@ SHA-256 of `ae2wtlib-15.3.3-forge-tabs.jar`:
 
 Replace the stock jar with this one on the client, then restart the game. To check whether an install
 is current, compare its SHA-256 with the hash above.
+
+---
+
+# AE2 Wireless Terminal Library 15.3.3, server research pedestal fix
+
+This is a second, separate patch in this folder. The terminal tabs notes above are about the client jar.
+
+**SERVER ONLY.** `ae2wtlib-15.3.3-forge-pedestal.jar` replaces the stock `ae2wtlib-15.3.3-forge.jar` in the
+**server's** `mods` folder. Clients change nothing and keep whichever ae2wtlib jar they have.
+
+SHA-256 of `ae2wtlib-15.3.3-forge-pedestal.jar`:
+
+    963a84574d2cd03e72932323f59e0a65b355224304338c6a74dbe549dac5d320
+
+## The problem
+
+With the wireless terminal's Restock on, right-clicking any block first trims or refills the held stack to
+half a stack. A Crazy AE2 Addons research pedestal takes whatever is in the hand, so only 32 items land on it
+(the rest goes into the ME network), while research recipes can ask for 64.
+
+## What changed
+
+The right-click Restock handler (`AE2wtlibForge.handle(RightClickBlock)`) now returns at once when the clicked
+block is `crazyae2addons:research_pedestal_top`. Restock works as before everywhere else.
+
+`RestockPedestalPatch.java` edits that one class in the stock jar. All other files in the jar are unchanged.
+To rebuild (Java 17, with the `asm` and `asm-tree` 9.7.1 jars from any Forge install):
+
+    java -cp "asm-9.7.1.jar;asm-tree-9.7.1.jar" RestockPedestalPatch.java ae2wtlib-15.3.3-forge.jar ae2wtlib-15.3.3-forge-pedestal.jar
+
+## Status
+
+- The patched class passes the Java verifier, and the names it calls exist in Forge 47.4.28.
+- **Not tested on a running server.**
+- Single-player and LAN worlds run their server inside the client, so this does not cover them. Turn Restock
+  off there.
+
+## Install
+
+With the server stopped, remove the stock jar from the server's `mods` folder, add this one, and start the
+server. To undo, put the stock jar back. Then check that a held stack of 64 goes onto a pedestal whole, and
+that Restock still works on other blocks.
