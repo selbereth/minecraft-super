@@ -13,6 +13,8 @@ committed here and a plain `git clone` gets everything.
 
 The commands below show `main`; use the branch listed here for each project.
 
+`tablet-curio` is not a subtree: its source lives only here (build with `./gradlew build` in that folder; JDK 17 is fetched by Gradle).
+
 ## New player setup
 
 1. Install Git and Claude Code.
@@ -46,6 +48,7 @@ CLIENT ones into `mods\` (see [AGENTS.md](AGENTS.md)). Match a jar to its mod by
 | `releases/ae2-status-ui/ae2statusui-1.20.1-forge-0.6.0.jar` | `ae2statusui` | Client and server | `ec80a54b233d8b8d72b272895edfb5ee214b0ba32448a60e12857cdef35b5410` | Built from this repo's `ae2-status-ui` (not an upstream release yet). Locate now searches on the server, so it finds Advanced AE and other addon providers, by-product patterns and offline providers; the server needs it too, otherwise Locate works as before. |
 | `releases/ae-all-pattern/aeallpattern-1.20.1-forge-0.2.6-beta.1-essenceforge-split.jar` | `aeallpattern` (client jar: not `SERVERONLY`) | Client | `ce9e2668f737182f0152474188bd08771ed3e54d885efaa905ff323edeace619` | 0.2.6-beta.1 (network protocol 1, unchanged) plus the Essenceforge split and the packaged-provider fixes. Essenceforge seed sets 1 to 5 are built into the jar; `config/aeallpattern-essenceforge.txt` is no longer read. It only re-splits when the catalog differs from that list, and never uploads an empty scan. Everyone who runs the essenceforge-split jar must update to this one: an older copy online at the same time makes the catalog flip. Source: subtree `ae-all-pattern-0.2.6` (branch `essenceforge-split-0.2.6`, tip 9b3d481). Talks to the server jar below and to stock 0.2.6 clients, which still work. The server does not need it. |
 | `releases/ae-all-pattern/aeallpattern-1.20.1-forge-0.2.6-beta.1-SERVERONLY-packagedfix-smartdoubling-selection-nbt.jar` | `aeallpattern` (name contains `SERVERONLY`) | Server only, never on a client | `adb8b3a71fffdb1b26e021a88556a9de4e039cf96ee66e1d8c2b356a42db84d1` | 0.2.6-beta.1 (protocol 1) with Smart Doubling on normal providers, packaged-provider restart and selection fixes, an empty-refresh guard, and "Ignore input NBT" applied in PackagedAuto's ME Packaging Provider (package-pattern inputs whose recipe item has no NBT accept any copy of that item; package items and recipe items with NBT stay strict). Source: branch `fix/packaged-ignore-input-nbt-0.2.6` of moerderin/ae-all-pattern (53f52b1), on top of `server-only-0.2.6-guard` of selbereth/ae-all-pattern (bb6fb7e). Installed on Sam's server 2026-12-06. Stock 0.2.6 clients can join. |
+| `releases/tabletcurio/tabletcurio-1.20.1-forge-1.0.0.jar` | `tabletcurio` | Client and server | `9c2bba10e2a6b4964c9a4c183fcd0e2924753cbbbf28d4757d341f72a291b554` | Source: `tablet-curio/`. The ProjectE Transmutation Tablet fits the Curios Hands slot (that part works from the server alone), and Ctrl+X (rebindable under Controls, Inventory) opens it from a curio slot; the key needs the jar on both the server and the player's client. Optional on both sides: nobody is refused for having or lacking it. Installed on Sam's server 2026-12-08. |
 | none for `ae-all-pattern` (`main`) | | | | `main` is the NeoForge 1.21.1 build and not for Project Infinity. |
 
 ## Commands (run from the repo root)
