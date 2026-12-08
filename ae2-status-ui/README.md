@@ -2,7 +2,7 @@
 
 This Forge mod replaces Applied Energistics 2's **Crafting Status** screen. It is the screen you get from a terminal's Crafting Status button, from wireless terminals, and from right-clicking a crafting CPU. The new screen is bigger, rows keep their order, and it helps you find the crafts that are stuck.
 
-The server does not need this mod: the screen reuses AE2's own menu and network packets, so it works on any server running the same AE2 version. Installing the same jar on the server as well adds the crafting tree.
+The server does not need this mod: the screen reuses AE2's own menu and network packets, so it works on any server running the same AE2 version. Installing the same jar on the server as well adds the crafting tree and the full Locate.
 
 Built for the Project Infinity pack: Minecraft 1.20.1, Forge 47.4.x, AE2 15.4.11.
 
@@ -34,7 +34,9 @@ Built for the Project Infinity pack: Minecraft 1.20.1, Forge 47.4.x, AE2 15.4.11
   - A banner appears when nothing in the whole job has changed for a while.
 - **Locate (L or right-click).** Highlights the machine that the item's pattern provider pushes into, in the world.
   - If the machine is within reach, its screen opens too. This needs an empty hotbar slot, and your held item is put back afterwards.
-  - Locate needs [ExtendedAE Plus](https://www.curseforge.com/minecraft/mc-mods/extendedae-plus) on the server. It uses the first matching provider, which isn't necessarily the one AE2 used.
+  - With this mod (0.6.0 or later) on both sides, the server does the search. It finds every kind of crafting provider on the network, including addon providers, by-product patterns, offline providers and level emitters. Up to 8 are highlighted and listed in chat. The machine's screen opens only when there is one machine.
+  - Without it, Locate needs [ExtendedAE Plus](https://www.curseforge.com/minecraft/mc-mods/extendedae-plus) on the server. That finds only the first AE2-type pattern provider, so some items show "no provider found".
+  - A provider in an unloaded chunk is not on the network, so it can't be found.
 - **Crafting tree (T button, or T over a row).** Needs this mod on the server too. Shows what the item is made from, using the patterns of the running job, with each ingredient's counts and status.
   - Red rows are where the branch stops: items out in a machine with no return, or ready and not being pushed. An amber edge means something further down is stuck.
   - The search box and **Hide finished** work on the tree too. The items above a shown one stay listed, so you can see where it belongs. The tree opens with an empty search, and the table's search comes back when you close it.

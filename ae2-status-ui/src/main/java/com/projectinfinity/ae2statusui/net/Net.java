@@ -2,8 +2,10 @@ package com.projectinfinity.ae2statusui.net;
 
 import com.projectinfinity.ae2statusui.Ae2StatusUi;
 import com.projectinfinity.ae2statusui.client.CalcState;
+import com.projectinfinity.ae2statusui.client.LocateTracker;
 import com.projectinfinity.ae2statusui.client.TreeState;
 import com.projectinfinity.ae2statusui.server.CalcTracker;
+import com.projectinfinity.ae2statusui.server.ServerLocate;
 import com.projectinfinity.ae2statusui.server.ServerTree;
 import java.util.Map;
 import java.util.Optional;
@@ -28,12 +30,13 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * server without it all connect as before.
  */
 public final class Net {
-    /** "2" added the Calculating screen's messages (2 to 4). Every version still accepts every other. */
-    private static final String PROTOCOL = "2";
+    /** "2" added the Calculating screen (messages 2 to 4), "3" Locate (5 and 6). Every version accepts every other. */
+    private static final String PROTOCOL = "3";
     private static final long MIN_REQUEST_GAP_MS = 200;
     private static final long MIN_CALC_GAP_MS = 250;
     private static final Map<ServerPlayer, Long> LAST_REQUEST = new WeakHashMap<>();
     private static final Map<ServerPlayer, Long> LAST_CALC_REQUEST = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Long> LAST_LOCATE = new WeakHashMap<>();
 
     private static final ResourceLocation CHANNEL_NAME = new ResourceLocation(Ae2StatusUi.MOD_ID, "main");
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -106,6 +109,30 @@ public final class Net {
             });
             ctx.get().setPacketHandled(true);
         }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(5, LocateQuery.class, LocateQuery::write, LocateQuery::read, (msg, ctx) -> {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer player = ctx.get().getSender();
+                if (player == null) {
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                Long last = LAST_LOCATE.get(player);
+                if (last != null && now - last < MIN_REQUEST_GAP_MS) {
+                    return;
+                }
+                LAST_LOCATE.put(player, now);
+                LocateReply reply = ServerLocate.answer(player, msg.containerId(), msg.what());
+                if (reply != null) {
+                    CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), reply);
+                }
+            });
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(6, LocateReply.class, LocateReply::write, LocateReply::read, (msg, ctx) -> {
+            ctx.get().enqueueWork(
+                    () -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> LocateTracker.onReply(msg)));
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** True if the server we are connected to has a version of this mod that can send trees. */
@@ -118,13 +145,24 @@ public final class Net {
     /** True if the server has a version of this mod with the Calculating screen (protocol 2 or later). */
     @OnlyIn(Dist.CLIENT)
     public static boolean serverHasCalc() {
+        return serverProtocolAtLeast(2);
+    }
+
+    /** True if the server can locate providers itself (protocol 3 or later). */
+    @OnlyIn(Dist.CLIENT)
+    public static boolean serverHasLocate() {
+        return serverProtocolAtLeast(3);
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    private static boolean serverProtocolAtLeast(int min) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null) {
             return false;
         }
         ConnectionData data = NetworkHooks.getConnectionData(connection.getConnection());
         String remote = data != null ? data.getChannels().get(CHANNEL_NAME) : null;
-        return remote != null && protocolAtLeast(remote, 2);
+        return remote != null && protocolAtLeast(remote, min);
     }
 
     static boolean protocolAtLeast(String version, int min) {

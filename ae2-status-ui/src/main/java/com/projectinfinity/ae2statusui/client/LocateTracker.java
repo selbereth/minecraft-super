@@ -7,12 +7,17 @@ import com.projectinfinity.ae2statusui.compat.ExtendedAeCompat;
 import com.projectinfinity.ae2statusui.logic.LocateRequest;
 import com.projectinfinity.ae2statusui.logic.MachineOpen;
 import com.projectinfinity.ae2statusui.logic.PushTargets;
+import com.projectinfinity.ae2statusui.net.LocateReply;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -25,7 +30,8 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Follows "Locate provider" one step further. ExtendedAE Plus makes the server open the provider's GUI and send a
+ * "Locate". A server with this mod answers {@link #onReply} with every provider and machine it found. Without
+ * it we fall back to ExtendedAE Plus and follow its answer one step further: it makes the server open the provider's GUI and send a
  * highlight packet for the provider; an observe-only mixin hands that packet's data here. If the player just
  * clicked L in our screen, we work out which machine(s) the provider pushes into (from the client's copy of the
  * level), highlight them with ExtendedAE's own renderer and print what they are.
@@ -34,6 +40,8 @@ import org.slf4j.Logger;
 public final class LocateTracker {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final LocateRequest REQUEST = new LocateRequest();
+    private static int askedContainer = -1;
+    private static String askedName = "";
 
     private LocateTracker() {
     }
@@ -66,6 +74,82 @@ public final class LocateTracker {
             follow(mc, level, pos, face, dim, durationMs, now);
         } catch (Throwable t) {
             LOGGER.warn("[ae2statusui] could not follow provider at {}", pos, t);
+        }
+    }
+
+    /** Called for an L click that goes to a server with this mod. */
+    public static void markAsked(int containerId, String itemName) {
+        askedContainer = containerId;
+        askedName = itemName;
+    }
+
+    /** Main thread. Returns to the world with boxes around what was found, or says on the screen why nothing was. */
+    public static void onReply(LocateReply reply) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || reply.containerId() != askedContainer
+                || mc.player.containerMenu.containerId != askedContainer) {
+            return; // the screen that asked is gone
+        }
+        askedContainer = -1;
+        if (reply.result() != LocateReply.Result.FOUND) {
+            String why = reply.result() == LocateReply.Result.NONE
+                    ? "nothing on this network has a pattern for " + askedName + " right now"
+                    : "the network could not be read";
+            sayBoth(mc, Component.literal("Locate: " + why + ".").withStyle(ChatFormatting.GOLD));
+            if (mc.screen instanceof StatusScreen screen) {
+                screen.locateFailed("Locate: " + why + ".");
+            }
+            return;
+        }
+        mc.player.closeContainer();
+        try {
+            show(mc, mc.level, reply);
+        } catch (Throwable t) {
+            LOGGER.warn("[ae2statusui] could not show the located provider", t);
+        }
+    }
+
+    private static void show(Minecraft mc, ClientLevel level, LocateReply reply) {
+        long now = System.currentTimeMillis();
+        boolean canHighlight = ModList.get().isLoaded(ExtendedAeCompat.MOD_ID);
+        for (LocateReply.Spot spot : reply.spots()) {
+            ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, spot.dim());
+            boolean here = level.dimension().equals(dim);
+            double blocks = here ? Math.sqrt(mc.player.blockPosition().distSqr(spot.pos())) : 0;
+            long until = now + (long) (6000 * Math.max(2, Math.min(30, blocks / 8)));
+            MutableComponent line = Component.literal(spot.emitter() ? "Level emitter: " : "Provider: ")
+                    .append(spot.name()).append(" at " + spot.pos().toShortString());
+            if (!here) {
+                line.append(" in " + spot.dim());
+            }
+            if (!spot.online()) {
+                line.append(" (offline: no power or channel)");
+            }
+            say(mc, line.withStyle(spot.online() ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+            if (canHighlight) {
+                ExtendedAeCompat.highlight(spot.pos(), dim, until);
+            }
+            for (LocateReply.Target target : spot.targets()) {
+                say(mc, Component.literal("  pushes into ").append(target.name())
+                        .append(" at " + target.pos().toShortString()).withStyle(ChatFormatting.AQUA));
+                if (canHighlight) {
+                    ExtendedAeCompat.highlight(target.pos(), dim, until);
+                }
+            }
+        }
+        if (reply.total() > reply.spots().size()) {
+            say(mc, Component.literal("  and " + (reply.total() - reply.spots().size()) + " more providers.")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        LocateReply.Spot first = reply.spots().get(0);
+        BlockPos machine = first.targets().isEmpty() ? first.pos() : first.targets().get(0).pos();
+        mc.player.displayClientMessage(Component.literal("Located " + askedName + " at " + machine.toShortString()
+                + (reply.total() > 1 ? " (" + reply.total() + " providers, see chat)" : ""))
+                .withStyle(ChatFormatting.AQUA), true);
+        // Open the machine only when there is no doubt which one it is.
+        if (reply.total() == 1 && first.targets().size() == 1 && level.dimension().location().equals(first.dim())
+                && level.getBlockEntity(machine) != null) {
+            tryOpenMachine(mc, level, machine);
         }
     }
 

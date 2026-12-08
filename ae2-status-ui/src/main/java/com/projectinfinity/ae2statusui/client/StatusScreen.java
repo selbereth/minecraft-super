@@ -15,6 +15,7 @@ import com.projectinfinity.ae2statusui.logic.CpuStall;
 import com.projectinfinity.ae2statusui.logic.JobRecord;
 import com.projectinfinity.ae2statusui.logic.Row;
 import com.projectinfinity.ae2statusui.logic.Stall;
+import com.projectinfinity.ae2statusui.net.LocateQuery;
 import com.projectinfinity.ae2statusui.net.Net;
 import com.projectinfinity.ae2statusui.net.TreeReply;
 import java.util.ArrayList;
@@ -101,7 +102,9 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
     private final CraftingCPUMenu menu;
     @Nullable
     private final CraftingStatusMenu statusMenu;
-    private final boolean locateAvailable = ModList.get().isLoaded(ExtendedAePlusCompat.MOD_ID);
+    /** Our own server-side search when the server has it, else ExtendedAE Plus's. */
+    private final boolean serverLocate = Net.serverHasLocate();
+    private final boolean locateAvailable = serverLocate || ModList.get().isLoaded(ExtendedAePlusCompat.MOD_ID);
     private final boolean jeiAvailable = ModList.get().isLoaded("jei");
     /** Only a server that has this mod can say which item needs which. */
     private final boolean treeAvailable = Net.serverHasTree();
@@ -125,6 +128,7 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
     private long cancelSentMs;
     private long locateSentMs;
     private String locateName = "";
+    private String locateError = "";
 
     private final Smooth cpuScroll = new Smooth();
     private final Smooth rowScroll = new Smooth();
@@ -784,7 +788,11 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
             return;
         }
         long locateAge = nowMs - locateSentMs;
-        if (locateSentMs > 0 && locateAge >= 2000 && locateAge < 10000) {
+        if (serverLocate) {
+            if (!locateError.isEmpty() && locateAge < 10000) {
+                gg.drawString(font, clip(locateError, w), x, toolY + 5, RED, false);
+            }
+        } else if (locateSentMs > 0 && locateAge >= 2000 && locateAge < 10000) {
             // If a provider had been found, the server would have opened its menu and this screen would be closed by now.
             gg.drawString(font, clip("Locate: no provider found for " + locateName
                     + " (ExtendedAE Plus found no active pattern provider with that pattern).", w), x, toolY + 5, RED, false);
@@ -1114,10 +1122,13 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
             }
             if (colLocate > 0 && mx >= colLocate && mx < colLocate + 18) {
                 List<Component> lines = new ArrayList<>();
-                lines.add(Component.literal("Locate machine (ExtendedAE Plus)"));
-                for (String s : wrap("Finds the first available provider that has this item's pattern (not necessarily "
-                        + "the one running this job) and highlights the machine it pushes into. If the machine is within "
-                        + "reach, its screen opens too (needs an empty hotbar slot).", 260)) {
+                lines.add(Component.literal(serverLocate ? "Locate machine" : "Locate machine (ExtendedAE Plus)"));
+                String first = serverLocate
+                        ? "Highlights every provider that has this item's pattern and the machines they push into. "
+                        + "If there is only one machine and it is within "
+                        : "Finds the first available provider that has this item's pattern (not necessarily "
+                        + "the one running this job) and highlights the machine it pushes into. If the machine is within ";
+                for (String s : wrap(first + "reach, its screen opens too (needs an empty hotbar slot).", 260)) {
                     lines.add(Component.literal(s));
                 }
                 for (String s : wrap("Needs ExtendedAE Plus on the server as well. Right-click the row does the same.", 260)) {
@@ -1392,10 +1403,22 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
     private void locate(AEKey key) {
         LOGGER.info("[ae2statusui] locate provider for {} (menu {}, container id {})", key,
                 menu.getClass().getSimpleName(), menu.containerId);
-        ExtendedAePlusCompat.locateProvider(key);
         locateSentMs = System.currentTimeMillis();
         locateName = nameOf(key);
-        LocateTracker.markPending(locateName);
+        locateError = "";
+        if (serverLocate) {
+            LocateTracker.markAsked(menu.containerId, locateName);
+            Net.CHANNEL.sendToServer(new LocateQuery(menu.containerId, key));
+        } else {
+            ExtendedAePlusCompat.locateProvider(key);
+            LocateTracker.markPending(locateName);
+        }
+    }
+
+    /** The server found nothing; keep the screen open and say why. */
+    void locateFailed(String why) {
+        locateError = why;
+        locateSentMs = System.currentTimeMillis();
     }
 
     @Override
