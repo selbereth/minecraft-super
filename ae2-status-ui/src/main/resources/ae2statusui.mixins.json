@@ -7,6 +7,10 @@
   "mixins": [
     "AdvancedAeCraftingJobMixin",
     "CraftingCpuLogicAccessor",
+    "CraftingCalculationMixin",
+    "CraftingServiceMixin",
+    "CraftingTreeNodeMixin",
+    "CraftingTreeProcessMixin",
     "CraftingCpuMenuAccessor",
     "ExecutingCraftingJobMixin"
   ],

@@ -1,7 +1,9 @@
 package com.projectinfinity.ae2statusui.net;
 
 import com.projectinfinity.ae2statusui.Ae2StatusUi;
+import com.projectinfinity.ae2statusui.client.CalcState;
 import com.projectinfinity.ae2statusui.client.TreeState;
+import com.projectinfinity.ae2statusui.server.CalcTracker;
 import com.projectinfinity.ae2statusui.server.ServerTree;
 import java.util.Map;
 import java.util.Optional;
@@ -13,7 +15,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.ConnectionData;
 import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
@@ -24,12 +28,16 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * server without it all connect as before.
  */
 public final class Net {
-    private static final String PROTOCOL = "1";
+    /** "2" added the Calculating screen's messages (2 to 4). Every version still accepts every other. */
+    private static final String PROTOCOL = "2";
     private static final long MIN_REQUEST_GAP_MS = 200;
+    private static final long MIN_CALC_GAP_MS = 250;
     private static final Map<ServerPlayer, Long> LAST_REQUEST = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Long> LAST_CALC_REQUEST = new WeakHashMap<>();
 
+    private static final ResourceLocation CHANNEL_NAME = new ResourceLocation(Ae2StatusUi.MOD_ID, "main");
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(Ae2StatusUi.MOD_ID, "main"), () -> PROTOCOL, remote -> true, remote -> true);
+            CHANNEL_NAME, () -> PROTOCOL, remote -> true, remote -> true);
 
     private Net() {
     }
@@ -58,6 +66,46 @@ public final class Net {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> TreeState.accept(msg)));
             ctx.get().setPacketHandled(true);
         }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(2, CalcListRequest.class, CalcListRequest::write, CalcListRequest::read,
+                (msg, ctx) -> {
+                    ctx.get().enqueueWork(() -> {
+                        ServerPlayer player = ctx.get().getSender();
+                        if (player == null) {
+                            return;
+                        }
+                        long now = System.currentTimeMillis();
+                        Long last = LAST_CALC_REQUEST.get(player);
+                        if (last != null && now - last < MIN_CALC_GAP_MS) {
+                            return;
+                        }
+                        LAST_CALC_REQUEST.put(player, now);
+                        CalcListReply reply = CalcTracker.allowed(player) ? CalcTracker.snapshot()
+                                : CalcListReply.denied();
+                        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), reply);
+                    });
+                    ctx.get().setPacketHandled(true);
+                }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(3, CalcListReply.class, CalcListReply::write, CalcListReply::read, (msg, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> CalcState.accept(msg)));
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(4, CalcCancel.class, CalcCancel::write, CalcCancel::read, (msg, ctx) -> {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer player = ctx.get().getSender();
+                if (player == null) {
+                    return;
+                }
+                CalcListReply reply;
+                if (CalcTracker.allowed(player)) {
+                    String message = CalcTracker.cancel(player, msg.id());
+                    reply = CalcTracker.snapshot().withMessage(message);
+                } else {
+                    reply = CalcListReply.denied();
+                }
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), reply);
+            });
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
     /** True if the server we are connected to has a version of this mod that can send trees. */
@@ -65,5 +113,25 @@ public final class Net {
     public static boolean serverHasTree() {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         return connection != null && CHANNEL.isRemotePresent(connection.getConnection());
+    }
+
+    /** True if the server has a version of this mod with the Calculating screen (protocol 2 or later). */
+    @OnlyIn(Dist.CLIENT)
+    public static boolean serverHasCalc() {
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        if (connection == null) {
+            return false;
+        }
+        ConnectionData data = NetworkHooks.getConnectionData(connection.getConnection());
+        String remote = data != null ? data.getChannels().get(CHANNEL_NAME) : null;
+        return remote != null && protocolAtLeast(remote, 2);
+    }
+
+    static boolean protocolAtLeast(String version, int min) {
+        try {
+            return Integer.parseInt(version.trim()) >= min;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 }

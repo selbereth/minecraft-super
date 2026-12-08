@@ -138,6 +138,8 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
 
     // widgets
     private EditBox searchBox;
+    @Nullable
+    private Button calcButton; // operators on a server with the Calculating screen
     private Button cancelButton;
     private Button hideButton;
     private final List<Button> filterButtons = new ArrayList<>();
@@ -246,7 +248,16 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
         cancelButton = addRenderableWidget(Button.builder(Component.literal("Cancel job"), b -> onCancelClicked())
                 .bounds(bx, by, 84, 16).build());
 
-        searchBox = new EditBox(font, jobX + 2, toolY + 1, Math.min(200, jobW / 2), 16, Component.literal("Search"));
+        // Operators on a server with the Calculating screen get its button at the right of this row; the search box
+        // gives way so it always fits.
+        boolean calcShown = Net.serverHasCalc() && minecraft != null && minecraft.player != null
+                && minecraft.player.hasPermissions(2);
+        int calcX = jobX + jobW - 4 - 72;
+        int searchW = Math.min(200, jobW / 2);
+        if (calcShown) {
+            searchW = Math.max(40, Math.min(searchW, calcX - 6 - 110 - 6 - (jobX + 2)));
+        }
+        searchBox = new EditBox(font, jobX + 2, toolY + 1, searchW, 16, Component.literal("Search"));
         searchBox.setHint(Component.literal("Search items..."));
         searchBox.setMaxLength(64);
         searchBox.setValue(keepSearch);
@@ -261,6 +272,17 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
             hideFinished = !hideFinished;
             b.setMessage(hideLabel());
         }).bounds(searchBox.getX() + searchBox.getWidth() + 6, toolY, 110, 18).build());
+
+        calcButton = null;
+        if (calcShown) {
+            calcButton = addRenderableWidget(Button.builder(Component.literal("Calculating"),
+                            b -> minecraft.setScreen(new CalcScreen(this, session)))
+                    .bounds(calcX, toolY, 72, 18)
+                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                            "Operators: every AE2 crafting calculation on the server, what failed and why, "
+                                    + "and Cancel.")))
+                    .build());
+        }
 
         // Table columns, laid out from the right edge.
         tableRight = jobX + jobW - 6;
@@ -752,7 +774,7 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
     /** Short feedback next to the toolbar for actions whose result the server never reports back. */
     private void renderNotes(GuiGraphics gg, long nowMs) {
         int x = hideButton.getX() + hideButton.getWidth() + 8;
-        int w = jobX + jobW - x - 4;
+        int w = (calcButton != null ? calcButton.getX() : jobX + jobW) - x - 4;
         if (w < 60) {
             return;
         }

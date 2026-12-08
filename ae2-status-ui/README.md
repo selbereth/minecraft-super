@@ -55,6 +55,32 @@ Built for the Project Infinity pack: Minecraft 1.20.1, Forge 47.4.x, AE2 15.4.11
 
 The mod is optional on both sides and never causes a connection to be refused. Players without it, or with 0.2.x, can join a server that has it. A newer client on a server without it works as before, with no tree button.
 
+### Calculation log (server)
+
+AE2 plans a craft on its own thread, but the server thread waits for that thread every tick, so a slow or endlessly repeated plan shows up as lag that spark can't name. With this mod on the server, the server log gets `[AE2 calc]` lines:
+
+Server time is the time spent building a calculation (AE2 snapshots the network's inventory on the server thread) plus every tick the server thread waits for it.
+
+- **Every 60 seconds**, if any calculation ran: how long the server thread spent on calculations in total, and the 10 item-and-source pairs that cost the most, with how many were started and finished and how the last one ended (a plan, missing items, or still running).
+- **Each calculation that held up the server thread for 50 ms or more**: the item, amount, who asked (a player, or the block and its position, plus the part and side for a bus or panel) and how it ended.
+
+Settings are in `config/ae2statusui-common.toml`: `logCalculations` (on by default), `summarySeconds` and `slowCalculationMs`.
+
+### Calculating screen (server operators)
+
+With this mod (0.4.0 or later) on both the server and the client, operators get a **Calculating** button in the Crafting Status screen, at the right end of the search row. It opens a list of every AE2 crafting calculation on the server, whoever started it. Esc or **Back** returns to Crafting Status.
+
+- The header shows how much of the server thread went to calculations in the last 60 seconds.
+- **Running**: each calculation's item and amount, how long it has run, how much server time it has held up, and who asked (a player, or a block and its position).
+- **Ended recently**: the last 60 calculations, with how each ended. Failures (missing items, cancelled, errors) are red. Hover over one to see its top missing items. **Failed only** hides the rest.
+- **What it is planning** (0.5.0 or later on both sides): each running row shows the planning steps taken so far. Past 100,000 steps the row names its busiest item. Hover over the row to see:
+  - which attempt it is on: the full amount, smaller amounts, or the last run that lists what's missing;
+  - the five items it has asked for or tried to craft most often, each with its number of patterns.
+
+  An item with two or more patterns is planned one craft at a time, so one with thousands of crafts tried usually explains a calculation that runs for minutes. Fix it by removing the extra pattern, or by keeping that item in stock.
+- **Cancel** (click twice) stops a running calculation, as AE2 does when you close the craft confirmation screen. An ME Requester plans its request again within a second unless you turn that request off.
+- Only operators (permission level 2) see the button. The server checks again on every request.
+
 ## Install
 
 Download the jar from the [latest release](https://github.com/moerderin/ae2-status-ui/releases/latest) and put it in your client's `mods` folder (and, for the crafting tree, the server's). When updating, delete the old `ae2statusui-*.jar` first, because the file name includes the version.
