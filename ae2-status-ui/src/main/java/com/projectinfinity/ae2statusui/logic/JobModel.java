@@ -108,7 +108,10 @@ public final class JobModel<K> {
                 row.known = false; // first sighting: we did not see it change
             } else {
                 row.serial = u.serial();
-                update(row, u, nowMs);
+                if (update(row, u, nowMs)) {
+                    // Changed while this CPU was not selected, at some unknown time: not a change we watched.
+                    row.known = false;
+                }
             }
             bySerial.put(u.serial(), row);
             seen.add(row);
@@ -176,7 +179,7 @@ public final class JobModel<K> {
     }
 
     /** Only a real difference in the numbers (or coming back from finished) counts as a change. */
-    private void update(Row<K> row, Update<K> u, long nowMs) {
+    private boolean update(Row<K> row, Update<K> u, long nowMs) {
         boolean changed = row.finished || row.stored != u.stored() || row.active != u.active()
                 || row.pending != u.pending();
         row.finished = false;
@@ -188,6 +191,7 @@ public final class JobModel<K> {
             row.record(nowMs);
             lastAnyChangeMs = nowMs;
         }
+        return changed;
     }
 
     /** A finished row with the same key that gets a new serial keeps its place instead of appending. */
@@ -204,6 +208,32 @@ public final class JobModel<K> {
             }
         }
         return null;
+    }
+
+    /**
+     * Takes the server's change times, which cover the whole job, not only the time this screen was open.
+     * A row the server has no times for has not changed since startMs. A change this client watched itself that
+     * is newer than the server's time is kept (the server's answer may have been on its way).
+     * truncated: the server's list was cut to fit its packet, so a missing row is left as it is.
+     */
+    public void applyServerTimes(Map<K, RowTimes> times, boolean truncated, long startMs, long serverLastAnyChangeMs) {
+        long newest = serverLastAnyChangeMs;
+        for (Row<K> r : order) {
+            if (!r.finished && (!truncated || times.containsKey(r.key))) {
+                RowTimes t = times.get(r.key);
+                long serverMs = t != null ? t.lastChangeMs() : startMs;
+                if (!r.known || serverMs > r.lastChangeMs) {
+                    r.lastChangeMs = serverMs;
+                }
+                r.known = true;
+                if (t != null) {
+                    r.changeTimes.clear();
+                    r.changeTimes.addAll(t.changeTimesMs());
+                }
+            }
+            newest = Math.max(newest, r.lastChangeMs);
+        }
+        lastAnyChangeMs = newest;
     }
 
     /** One-off reorder (column click). Later updates never re-sort; new rows still append. */

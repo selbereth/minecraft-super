@@ -13,7 +13,11 @@ import com.projectinfinity.ae2statusui.logic.JobId;
 import com.projectinfinity.ae2statusui.logic.JobModel;
 import com.projectinfinity.ae2statusui.logic.JobRecord;
 import com.projectinfinity.ae2statusui.logic.Row;
+import com.projectinfinity.ae2statusui.logic.RowTimes;
 import com.projectinfinity.ae2statusui.logic.SelectGate;
+import com.projectinfinity.ae2statusui.net.ClockReply;
+import com.projectinfinity.ae2statusui.net.ClockRequest;
+import com.projectinfinity.ae2statusui.net.Net;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,6 +57,9 @@ public final class Session {
     /** Drops the previous CPU's packets that arrive after a click on another CPU. */
     private final SelectGate gate = new SelectGate();
     private int packetsSeen;
+    private static final long CLOCK_ASK_MS = 1_000;
+    private final boolean serverClocks = Net.serverHasClocks();
+    private long clocksAskedMs;
 
     Session(CraftingCPUMenu menu, Screen original) {
         this.menu = menu;
@@ -135,6 +142,7 @@ public final class Session {
     /** Our screen is about to select another CPU (AE2 switches the client selection at once). */
     public void selectingOtherCpu() {
         gate.selected(System.currentTimeMillis());
+        clocksAskedMs = 0; // ask for the new CPU's row times at once
     }
 
     /** Called from the packet mixin. */
@@ -151,9 +159,60 @@ public final class Session {
         flush(now);
     }
 
+    /**
+     * A server with this mod (0.6.1 or later) times every row of every CPU itself, all the time; we ask for those
+     * times about once a second while the screen is open: CPU-level times for every busy CPU, row times for the
+     * selected one. Every player gets the same times.
+     */
+    private void askServerTimes(long nowMs) {
+        if (!serverClocks || nowMs - clocksAskedMs < CLOCK_ASK_MS) {
+            return;
+        }
+        clocksAskedMs = nowMs;
+        int serial = statusMenu != null ? statusMenu.getSelectedCpuSerial() : -1;
+        Net.CHANNEL.sendToServer(new ClockRequest(menu.containerId, serial));
+    }
+
+    /** From the network thread's queue (client thread). */
+    public static void acceptClocks(ClockReply reply) {
+        Session s = current;
+        if (s != null && s.menu.containerId == reply.containerId()) {
+            s.applyClocks(reply, System.currentTimeMillis());
+        }
+    }
+
+    private void applyClocks(ClockReply reply, long nowMs) {
+        for (ClockReply.Cpu c : reply.cpus()) {
+            JobRecord<AEKey> target;
+            if (statusMenu == null) {
+                target = blockRecord;
+            } else {
+                CraftingStatusMenu.CraftingCpuListEntry e = cpuEntry(c.serial());
+                if (e == null || e.currentJob() == null || c.job() == null || !c.job().equals(e.currentJob().what())) {
+                    continue; // CPU list not synced yet, or the CPU moved on to another job
+                }
+                target = resolve(c.serial(), e, nowMs);
+            }
+            Map<AEKey, RowTimes> rows = null;
+            if (c.items() != null) {
+                rows = new HashMap<>();
+                for (ClockReply.Item it : c.items()) {
+                    List<Long> times = new ArrayList<>(it.changeAges().size());
+                    for (long age : it.changeAges()) {
+                        times.add(nowMs - age);
+                    }
+                    rows.put(it.key(), new RowTimes(nowMs - it.sinceChangeMs(), times));
+                }
+            }
+            target.applyServerTimes(nowMs - c.sinceStartMs(), c.exactStart(), nowMs - c.sinceAnyChangeMs(),
+                    nowMs - c.sinceProgressMs(), rows, c.truncated(), nowMs);
+        }
+    }
+
     /** Per-frame upkeep: resolve queued packets and track progress of every CPU in the list. */
     public void tick(long nowMs) {
         flush(nowMs);
+        askServerTimes(nowMs);
         if (statusMenu != null) {
             for (CraftingStatusMenu.CraftingCpuListEntry e : statusMenu.cpuList.cpus()) {
                 if (e.currentJob() != null) {

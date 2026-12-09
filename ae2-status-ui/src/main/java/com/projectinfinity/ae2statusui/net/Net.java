@@ -3,8 +3,10 @@ package com.projectinfinity.ae2statusui.net;
 import com.projectinfinity.ae2statusui.Ae2StatusUi;
 import com.projectinfinity.ae2statusui.client.CalcState;
 import com.projectinfinity.ae2statusui.client.LocateTracker;
+import com.projectinfinity.ae2statusui.client.Session;
 import com.projectinfinity.ae2statusui.client.TreeState;
 import com.projectinfinity.ae2statusui.server.CalcTracker;
+import com.projectinfinity.ae2statusui.server.ServerClocks;
 import com.projectinfinity.ae2statusui.server.ServerLocate;
 import com.projectinfinity.ae2statusui.server.ServerTree;
 import java.util.Map;
@@ -30,13 +32,19 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * server without it all connect as before.
  */
 public final class Net {
-    /** "2" added the Calculating screen (messages 2 to 4), "3" Locate (5 and 6). Every version accepts every other. */
-    private static final String PROTOCOL = "3";
+    /**
+     * "2" added the Calculating screen (messages 2 to 4), "3" Locate (5 and 6), "4" shared timers (7 and 8).
+     * Every version accepts every other.
+     */
+    private static final String PROTOCOL = "4";
     private static final long MIN_REQUEST_GAP_MS = 200;
     private static final long MIN_CALC_GAP_MS = 250;
     private static final Map<ServerPlayer, Long> LAST_REQUEST = new WeakHashMap<>();
     private static final Map<ServerPlayer, Long> LAST_CALC_REQUEST = new WeakHashMap<>();
     private static final Map<ServerPlayer, Long> LAST_LOCATE = new WeakHashMap<>();
+    private static final long MIN_CLOCK_GAP_MS = 500;
+    private static final Map<ServerPlayer, Long> LAST_CLOCK = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Integer> LAST_CLOCK_SERIAL = new WeakHashMap<>();
 
     private static final ResourceLocation CHANNEL_NAME = new ResourceLocation(Ae2StatusUi.MOD_ID, "main");
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -133,6 +141,33 @@ public final class Net {
                     () -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> LocateTracker.onReply(msg)));
             ctx.get().setPacketHandled(true);
         }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(7, ClockRequest.class, ClockRequest::write, ClockRequest::read, (msg, ctx) -> {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer player = ctx.get().getSender();
+                if (player == null) {
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                Long last = LAST_CLOCK.get(player);
+                Integer lastSerial = LAST_CLOCK_SERIAL.get(player);
+                boolean sameCpu = lastSerial != null && lastSerial == msg.detailSerial();
+                if (last != null && now - last < (sameCpu ? MIN_CLOCK_GAP_MS : MIN_REQUEST_GAP_MS)) {
+                    return; // a click on another CPU is answered sooner
+                }
+                LAST_CLOCK.put(player, now);
+                LAST_CLOCK_SERIAL.put(player, msg.detailSerial());
+                ClockReply reply = ServerClocks.answer(player, msg.containerId(), msg.detailSerial());
+                if (reply != null) {
+                    CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), reply);
+                }
+            });
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(8, ClockReply.class, ClockReply::write, ClockReply::read, (msg, ctx) -> {
+            ctx.get().enqueueWork(
+                    () -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> Session.acceptClocks(msg)));
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** True if the server we are connected to has a version of this mod that can send trees. */
@@ -152,6 +187,12 @@ public final class Net {
     @OnlyIn(Dist.CLIENT)
     public static boolean serverHasLocate() {
         return serverProtocolAtLeast(3);
+    }
+
+    /** True if the server times every CPU's rows itself and shares the times (protocol 4 or later). */
+    @OnlyIn(Dist.CLIENT)
+    public static boolean serverHasClocks() {
+        return serverProtocolAtLeast(4);
     }
 
     @OnlyIn(Dist.CLIENT)

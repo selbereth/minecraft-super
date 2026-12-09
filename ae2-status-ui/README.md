@@ -32,6 +32,9 @@ Built for the Project Infinity pack: Minecraft 1.20.1, Forge 47.4.x, AE2 15.4.11
     - **In stock**: the item is already in the CPU and nothing is left to craft.
     - **Watching**: the row is new, or hasn't been watched for 60 seconds yet.
   - A banner appears when nothing in the whole job has changed for a while.
+  - **Shared timers (this mod 0.6.1 or later on the server too).** The server times every row of every CPU all the time, whether or not anyone has a screen open. The screen asks for those times about once a second. So every CPU's timers are right the moment you open the screen or click a CPU, and every player sees the same times.
+    - A job that was already running when the server started (or when its CPU's chunk loaded) is timed from then, shown as "≥ N".
+    - The small graph in a row's details is still drawn from what your own screen has seen.
 - **Locate (L or right-click).** Highlights the machine that the item's pattern provider pushes into, in the world.
   - If the machine is within reach, its screen opens too. This needs an empty hotbar slot, and your held item is put back afterwards.
   - With this mod (0.6.0 or later) on both sides, the server does the search. It finds every kind of crafting provider on the network, including addon providers, by-product patterns, offline providers and level emitters. Up to 8 are highlighted and listed in chat. The machine's screen opens only when there is one machine.
@@ -40,7 +43,7 @@ Built for the Project Infinity pack: Minecraft 1.20.1, Forge 47.4.x, AE2 15.4.11
 - **Crafting tree (T button, or T over a row).** Needs this mod on the server too. Shows what the item is made from, using the patterns of the running job, with each ingredient's counts and status.
   - Red rows are where the branch stops: items out in a machine with no return, or ready and not being pushed. An amber edge means something further down is stuck.
   - The search box and **Hide finished** work on the tree too. The items above a shown one stay listed, so you can see where it belongs. The tree opens with an empty search, and the table's search comes back when you close it.
-  - The line under the title names the stuck items. Stall timers start when you first open the screen, so give a new screen a minute.
+  - The line under the title names the stuck items. With shared timers on the server they are known at once; otherwise stall timers start when you first open the screen, so give a new screen a minute.
   - Click an item for JEI, right-click to locate its machine, Shift for details. Esc, T or **x** closes the tree.
   - Jobs that were already running when the mod was added to the server may show an incomplete tree.
 - **Update banner.** The first time you open the screen in a game session, the mod asks GitHub for the latest release. If it is newer than yours, a blue banner appears across the top of the screen.
@@ -49,7 +52,9 @@ Built for the Project Infinity pack: Minecraft 1.20.1, Forge 47.4.x, AE2 15.4.11
 
 ### Limits (client-only)
 
-- AE2 tells the client how old a job is, but not when each row last changed. So "Changed" times start when you first open the screen in a game session and show as "≥ N".
+These apply when the server doesn't have this mod at 0.6.1 or later (no shared timers).
+
+- AE2 tells the client how old a job is, but not when each row last changed, and it sends rows only for the selected CPU. So "Changed" times start when you first open the screen in a game session (for a CPU's rows, when you first select it) and show as "≥ N".
 - Timers carry across closing and reopening the screen, and across switching CPUs. They do not survive restarting the game.
 - Real machine progress and provider state are not shown.
 

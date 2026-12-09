@@ -61,6 +61,13 @@ public final class JobRecord<K> {
      * time (wall clock). If the job age went backwards it cannot be the same job: start over.
      */
     public void observeProgress(float progress, long elapsedNanos, long nowMs) {
+        if (serverTimesMs != 0 && nowMs - serverTimesMs < SERVER_TIMES_FRESH_MS) {
+            // The server's times are the whole story; only remember what we saw.
+            lastSeenMs = nowMs;
+            lastProgress = progress;
+            lastElapsedNanos = elapsedNanos >= 0 ? elapsedNanos : lastElapsedNanos;
+            return;
+        }
         if (nowMs - lastSeenMs > SIGHTING_GAP_MS) {
             sightingStartMs = nowMs; // screen was closed in between: older changes are lower bounds
         }
@@ -74,6 +81,27 @@ public final class JobRecord<K> {
         if (Math.abs(progress - lastProgress) > 1e-6f) {
             lastProgress = progress;
             progressChangeMs = nowMs;
+        }
+    }
+
+    /** Last time the server's change times were applied (0: never, the times are this client's own). */
+    public long serverTimesMs;
+    /** Server times older than this are stale (server stopped answering): our own tracking takes over again. */
+    public static final long SERVER_TIMES_FRESH_MS = 10_000;
+
+    /**
+     * Takes the server's times for this job (see {@link RowClock}), already on this client's clock. rows is null
+     * when the server sent only the CPU-level times. With exactStart the server saw the job begin, so nothing is a
+     * lower bound; otherwise times at or before startMs are.
+     */
+    public void applyServerTimes(long startMs, boolean exactStart, long lastAnyChangeMs, long progressMs,
+                                 java.util.Map<K, RowTimes> rows, boolean truncated, long nowMs) {
+        serverTimesMs = nowMs;
+        sightingStartMs = exactStart ? startMs - 1 : startMs;
+        progressChangeMs = progressMs;
+        lastSeenMs = nowMs;
+        if (rows != null) {
+            model.applyServerTimes(rows, truncated, startMs, lastAnyChangeMs);
         }
     }
 

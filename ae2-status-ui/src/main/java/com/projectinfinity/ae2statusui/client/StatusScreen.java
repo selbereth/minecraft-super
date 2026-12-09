@@ -666,9 +666,13 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
         if (st != CpuStall.State.IDLE && ageMs > 0) {
             out.add(Component.literal(String.format("Average: %.2f%% per minute over %s.",
                     e.progress() * 100.0 / (ageMs / 60_000.0), duration(ageMs))));
-            if (st != CpuStall.State.NO_PROGRESS && st != CpuStall.State.OK) {
-                out.add(Component.literal("AE2 does not send the time of the last change, so this is a lower bound"
-                        + " (it includes time this screen was closed).").withStyle(net.minecraft.ChatFormatting.GRAY));
+            if (st != CpuStall.State.NO_PROGRESS && st != CpuStall.State.OK && r != null
+                    && r.isLowerBound(r.progressChangeMs)) {
+                out.add(Component.literal(r.serverTimesMs != 0
+                        ? "The server started watching this job at " + clock(r.sightingStartMs)
+                                + ", so this is a lower bound."
+                        : "AE2 does not send the time of the last change, so this is a lower bound"
+                                + " (it includes time this screen was closed).").withStyle(net.minecraft.ChatFormatting.GRAY));
             }
         }
         return out;
