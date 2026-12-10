@@ -60,6 +60,11 @@ public final class Session {
     private static final long CLOCK_ASK_MS = 1_000;
     private final boolean serverClocks = Net.serverHasClocks();
     private long clocksAskedMs;
+    /** Reasons for the rows of one CPU, from the server's latest answer. */
+    private final Map<AEKey, ClockReply.Why> why = new HashMap<>();
+    private int whySerial;
+    private long whyAtMs;
+    private static final long WHY_KEEP_MS = 5_000;
 
     Session(CraftingCPUMenu menu, Screen original) {
         this.menu = menu;
@@ -181,7 +186,23 @@ public final class Session {
         }
     }
 
+    /** Why the server says this item of this CPU is not being sent; null if it has not said, or said so long ago. */
+    @Nullable
+    public ClockReply.Why why(int serial, AEKey key, long nowMs) {
+        return serial == whySerial && nowMs - whyAtMs < WHY_KEEP_MS ? why.get(key) : null;
+    }
+
     private void applyClocks(ClockReply reply, long nowMs) {
+        for (ClockReply.Cpu c : reply.cpus()) {
+            if (c.items() != null) { // the CPU we asked about in detail
+                why.clear();
+                for (ClockReply.Why w : reply.why()) {
+                    why.put(w.item(), w);
+                }
+                whySerial = c.serial();
+                whyAtMs = nowMs;
+            }
+        }
         for (ClockReply.Cpu c : reply.cpus()) {
             JobRecord<AEKey> target;
             if (statusMenu == null) {

@@ -1,6 +1,8 @@
 package com.projectinfinity.ae2statusui.server;
 
+import appeng.api.networking.IGrid;
 import appeng.api.networking.crafting.ICraftingCPU;
+import appeng.api.networking.security.IActionHost;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.crafting.execution.CraftingCpuLogic;
@@ -142,6 +144,9 @@ public final class ServerClocks {
         long now = System.currentTimeMillis();
         flush(now);
         List<ClockReply.Cpu> cpus = new ArrayList<>();
+        List<ClockReply.Why> why = new ArrayList<>();
+        IGrid grid = menu.getTarget() instanceof IActionHost host && host.getActionableNode() != null
+                ? host.getActionableNode().getGrid() : null;
         try {
             if (menu instanceof CraftingStatusMenu status) {
                 Map<ICraftingCPU, Integer> serials = ((CraftingStatusMenuAccessor) status).ae2statusui$cpuSerialMap();
@@ -149,19 +154,24 @@ public final class ServerClocks {
                     ClockReply.Cpu cpu = describe(e.getKey(), e.getValue(), e.getValue() == detailSerial, now);
                     if (cpu != null) {
                         cpus.add(cpu);
+                        if (e.getValue() == detailSerial) {
+                            why.addAll(PushDiagnosis.of(logicOf(e.getKey()), grid, player.level()));
+                        }
                     }
                 }
             } else {
                 // A crafting CPU block's own screen: one CPU, shown without a serial.
-                ClockReply.Cpu cpu = describe(((CraftingCpuMenuAccessor) menu).ae2statusui$cpu(), -1, true, now);
+                ICraftingCPU own = ((CraftingCpuMenuAccessor) menu).ae2statusui$cpu();
+                ClockReply.Cpu cpu = describe(own, -1, true, now);
                 if (cpu != null) {
                     cpus.add(cpu);
+                    why.addAll(PushDiagnosis.of(logicOf(own), grid, player.level()));
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             warnOnce(e);
         }
-        return new ClockReply(containerId, cpus);
+        return new ClockReply(containerId, cpus, why);
     }
 
     @Nullable

@@ -14,7 +14,9 @@ import com.projectinfinity.ae2statusui.logic.CraftTree;
 import com.projectinfinity.ae2statusui.logic.CpuStall;
 import com.projectinfinity.ae2statusui.logic.JobRecord;
 import com.projectinfinity.ae2statusui.logic.Row;
+import com.projectinfinity.ae2statusui.logic.PushWhy;
 import com.projectinfinity.ae2statusui.logic.Stall;
+import com.projectinfinity.ae2statusui.net.ClockReply;
 import com.projectinfinity.ae2statusui.net.LocateQuery;
 import com.projectinfinity.ae2statusui.net.Net;
 import com.projectinfinity.ae2statusui.net.TreeReply;
@@ -480,12 +482,76 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
             case OUT_IN_MACHINE ->
                     "Crafting > 0 and unchanged for a long time: the machine may be stuck, or its output is not routed back to the network.";
             case WAITING_TO_PUSH ->
-                    "Scheduled > 0, nothing sent, unchanged: waiting on its inputs (check rows above), or the provider will not accept (blocking mode / full machine).";
+                    "Scheduled > 0, nothing sent, unchanged. The server has not said why (it needs this mod 0.6.2 or later): check its ingredients, then its machine.";
             case STORED -> "Already in the CPU; nothing left to craft for this item.";
             case WATCHING ->
                     "First seen this long ago and no change watched yet: the last real change may be much older.";
             case DONE -> "Finished. Stays greyed until the job ends.";
         };
+    }
+
+    /**
+     * The server's reason, for a row that has crafts still to send, or one partly sent; else null.
+     */
+    @Nullable
+    private ClockReply.Why whyFor(Row<AEKey> r, long nowMs) {
+        if (r.finished || r.pending <= 0 && r.active <= 0) {
+            return null;
+        }
+        ClockReply.Why w = session.why(selectedSerial(), r.key, nowMs);
+        return w != null && (r.pending > 0 || w.why() == PushWhy.CLEARING) ? w : null;
+    }
+
+    /** Whether the reason replaces the guessed status; see {@link PushWhy#showsOnRow}. */
+    private static boolean showsWhy(Row<AEKey> r, long nowMs, @Nullable ClockReply.Why w) {
+        return w != null && w.why().showsOnRow(r.active, r.pending, r.known, nowMs - r.lastChangeMs);
+    }
+
+    /** True if the job is still going to make this item, so a row missing it just has to wait. */
+    private boolean beingCrafted(AEKey key) {
+        for (Row<AEKey> row : rec().model.rows()) {
+            if (!row.finished && (row.active > 0 || row.pending > 0) && row.key.equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String whyWord(ClockReply.Why w) {
+        if (w.why() == PushWhy.MISSING_INPUT && w.other() != null) {
+            return (beingCrafted(w.other()) ? "Waiting for " : "Missing ") + nameOf(w.other());
+        }
+        return w.why().label();
+    }
+
+    /** Amber for waits that clear up by themselves, red for ones that need a look. */
+    private int whyColour(ClockReply.Why w) {
+        boolean waits = w.why().passing() || w.why() == PushWhy.UNCHECKED
+                || w.why() == PushWhy.MISSING_INPUT && w.other() != null && beingCrafted(w.other());
+        return waits ? AMBER : RED;
+    }
+
+    private List<String> whyDetails(ClockReply.Why w) {
+        List<String> out = new ArrayList<>();
+        if (w.why() == PushWhy.MISSING_INPUT && w.other() != null) {
+            out.add("Short " + w.other().formatAmount(w.shortBy(), AmountFormat.FULL) + " " + nameOf(w.other())
+                    + " for one craft.");
+            out.add(beingCrafted(w.other()) ? "This job is still making it: look at that row."
+                    : "This job is not making it any more. Add some to the network, or cancel and request again.");
+        } else {
+            out.addAll(wrap(w.why().hint(), 260));
+            if (w.why() == PushWhy.WONT_TAKE && w.other() != null) {
+                out.add("Will not take: " + nameOf(w.other()));
+            }
+            if (w.why() == PushWhy.CLEARING && w.other() != null) {
+                out.add("Still to go in: " + nameOf(w.other()));
+            }
+        }
+        if (w.machine() != null && w.pos() != null) {
+            out.add((w.why() == PushWhy.MISSING_INPUT ? "Goes to: " : "At: ") + w.machine().getString() + " ("
+                    + w.pos().getX() + ", " + w.pos().getY() + ", " + w.pos().getZ() + ")");
+        }
+        return out;
     }
 
     private static int changedColour(Stall.Colour c) {
@@ -766,17 +832,40 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
         }
         gg.fill(jobX, bannerY, jobX + jobW, bannerY + 16, 0xFF6B1F1F);
         long idle = nowMs - rec().model.lastAnyChangeMs();
-        StringBuilder sb = new StringBuilder("STALLED: nothing changed for ").append(duration(idle))
-                .append(" (last server update ").append(duration(session.lastPacketAgeMs(nowMs)))
-                .append(" ago). Oldest stuck: ");
-        List<Row<AEKey>> stuck = Stall.stuckRows(rec().model, nowMs, 4);
-        for (int i = 0; i < stuck.size(); i++) {
-            if (i > 0) {
-                sb.append(", ");
+        StringBuilder sb = new StringBuilder("STALLED: nothing changed for ").append(duration(idle));
+        List<String> blockers = blockers(nowMs);
+        if (!blockers.isEmpty()) {
+            // The rows that hold up the others, with the reason.
+            sb.append(". Blocked at: ").append(String.join(", ", blockers));
+        } else {
+            sb.append(" (last server update ").append(duration(session.lastPacketAgeMs(nowMs)))
+                    .append(" ago). Oldest stuck: ");
+            List<Row<AEKey>> stuck = Stall.stuckRows(rec().model, nowMs, 4);
+            for (int i = 0; i < stuck.size(); i++) {
+                if (i > 0) {
+                    sb.append(", ");
+                }
+                sb.append(nameOf(stuck.get(i).key));
             }
-            sb.append(nameOf(stuck.get(i).key));
         }
         gg.drawString(font, clip(sb.toString(), jobW - 10), jobX + 5, bannerY + 4, 0xFFFFDDDD, false);
+    }
+
+    /** Stuck rows whose reason is not simply "waiting for another row of this job": at most 3. */
+    private List<String> blockers(long nowMs) {
+        List<String> out = new ArrayList<>();
+        for (Row<AEKey> r : Stall.stuckRows(rec().model, nowMs, Integer.MAX_VALUE)) {
+            ClockReply.Why w = whyFor(r, nowMs);
+            if (w == null || r.active > 0 && w.why() != PushWhy.CLEARING || w.why() == PushWhy.READY
+                    || w.why() == PushWhy.MISSING_INPUT && w.other() != null && beingCrafted(w.other())) {
+                continue;
+            }
+            out.add(nameOf(r.key) + " (" + whyWord(w) + ")");
+            if (out.size() == 3) {
+                break;
+            }
+        }
+        return out;
     }
 
     /** Short feedback next to the toolbar for actions whose result the server never reports back. */
@@ -906,8 +995,10 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
             gg.drawString(font, rowLowerBound(r, since) + duration(since), colChanged, ty,
                     changedCol, false);
         }
-        gg.drawString(font, clip(statusWord(status), statusRight() - colStatus - 4),
-                colStatus, ty, statusColour(status), false);
+        ClockReply.Why why = whyFor(r, nowMs);
+        boolean explained = showsWhy(r, nowMs, why);
+        gg.drawString(font, clip(explained ? whyWord(why) : statusWord(status), statusRight() - colStatus - 4),
+                colStatus, ty, explained ? whyColour(why) : statusColour(status), false);
 
         if (colTree > 0) {
             boolean th = hover && mx >= colTree && mx < colTree + 18;
@@ -1056,9 +1147,11 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
         } else {
             Stall.Status status = Stall.classify(r, nowMs);
             long since = nowMs - r.lastChangeMs;
-            detail = statusWord(status) + " " + rowLowerBound(r, since) + duration(since) + "  (crafting "
-                    + cell(r.key, r.active) + ", scheduled " + cell(r.key, r.pending) + ")";
-            colour = statusColour(status);
+            ClockReply.Why why = whyFor(r, nowMs);
+            boolean explained = showsWhy(r, nowMs, why);
+            detail = (explained ? whyWord(why) : statusWord(status)) + " " + rowLowerBound(r, since) + duration(since)
+                    + "  (crafting " + cell(r.key, r.active) + ", scheduled " + cell(r.key, r.pending) + ")";
+            colour = explained ? whyColour(why) : statusColour(status);
         }
         if (n.repeated()) {
             detail = "(listed above) " + detail;
@@ -1152,9 +1245,15 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
         lines.add(Component.literal("Stored (in the CPU): " + r.key.formatAmount(r.stored, AmountFormat.FULL)));
         Stall.Status st = Stall.classify(r, nowMs);
         long since = nowMs - r.lastChangeMs;
-        lines.add(Component.literal(statusWord(st) + (r.finished ? "" : "  (last changed " + rowLowerBound(r, since) + duration(since)
-                + " ago, at " + clock(r.lastChangeMs) + ")")));
-        List<String> hint = wrap(statusHint(st), 260);
+        ClockReply.Why why = whyFor(r, nowMs);
+        boolean explained = showsWhy(r, nowMs, why);
+        lines.add(Component.literal((explained ? whyWord(why) : statusWord(st)) + (r.finished ? "" : "  (last changed "
+                + rowLowerBound(r, since) + duration(since) + " ago, at " + clock(r.lastChangeMs) + ")")));
+        List<String> hint = new ArrayList<>(explained ? whyDetails(why) : wrap(statusHint(st), 260));
+        if (!explained && why != null && r.active > 0 && r.pending > 0) {
+            hint.add("The rest is not sent yet: " + whyWord(why));
+            hint.addAll(whyDetails(why));
+        }
         for (String h : hint) {
             lines.add(Component.literal(h));
         }

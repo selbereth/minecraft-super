@@ -73,6 +73,10 @@ Server time is the time spent building a calculation (AE2 snapshots the network'
 
 Settings are in `config/ae2statusui-common.toml`: `logCalculations` (on by default), `summarySeconds` and `slowCalculationMs`.
 
+### Why a craft is waiting (0.6.2 or later on both sides)
+
+A row with crafts still to send, and nothing out in a machine, says what is in the way instead of "Waiting to push" (once it has not changed for 10 seconds): Waiting for / Missing an ingredient, Machine busy, Machine not empty (blocking mode), Machine won't take it, Machine full (part sent), Locked, No machine at provider, Provider offline, No pattern provider, Can't check this provider, or Ready, not sent yet. Machine full (part sent) also shows on a row that is already out in a machine, when the provider is still holding the part that did not fit. Hold Shift over the row for details and the machine's position. The stall banner names the rows that are blocking the rest. AE2's pattern providers (including ExtendedAE's) and Advanced AE's are checked against the machine, including ExtendedAE Plus's advanced blocking. For any other kind of provider only locked, busy and missing ingredients can be told apart.
+
 ### Calculating screen (server operators)
 
 With this mod (0.4.0 or later) on both the server and the client, operators get a **Calculating** button in the Crafting Status screen, at the right end of the search row. It opens a list of every AE2 crafting calculation on the server, whoever started it. Esc or **Back** returns to Crafting Status.

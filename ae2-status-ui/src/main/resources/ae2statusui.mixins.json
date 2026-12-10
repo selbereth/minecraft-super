@@ -15,7 +15,8 @@
     "CraftingTreeProcessMixin",
     "CraftingCpuMenuAccessor",
     "CraftingStatusMenuAccessor",
-    "ExecutingCraftingJobMixin"
+    "ExecutingCraftingJobMixin",
+    "PatternProviderLogicAccessor"
   ],
   "client": [
     "CraftingStatusPacketMixin",

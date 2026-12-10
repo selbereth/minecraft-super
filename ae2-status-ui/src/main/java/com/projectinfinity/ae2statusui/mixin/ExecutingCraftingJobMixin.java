@@ -7,6 +7,7 @@ import appeng.crafting.CraftingLink;
 import com.projectinfinity.ae2statusui.logic.Recipe;
 import com.projectinfinity.ae2statusui.server.JobRecipes;
 import com.projectinfinity.ae2statusui.server.RecipeHolder;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -72,6 +73,11 @@ public class ExecutingCraftingJobMixin implements RecipeHolder {
             ae2statusui$saved.addAll(JobRecipes.of(tasks.keySet()));
         }
         return ae2statusui$saved;
+    }
+
+    @Override
+    public Collection<IPatternDetails> ae2statusui$pending() {
+        return tasks.keySet();
     }
 
     @Override
