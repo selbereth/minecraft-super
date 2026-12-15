@@ -122,7 +122,7 @@ public class StatusScreen extends Screen implements MenuAccess<CraftingCPUMenu> 
     private final Smooth treeScroll = new Smooth();
 
     private CpuFilter cpuFilter = CpuFilter.ALL;
-    private boolean hideFinished;
+    private boolean hideFinished = true;
     private String search = "";
     private Col sortCol = Col.SERIAL;
     private boolean sortAsc = true;

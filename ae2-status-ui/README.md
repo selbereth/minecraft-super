@@ -19,7 +19,7 @@ Built for the Project Infinity pack: Minecraft 1.20.1, Forge 47.4.x, AE2 15.4.11
   - **AE2 screen** opens the original AE2 screen, so other addons' buttons stay reachable.
   - **Terminal** goes back to the terminal.
 - **Job table.** Columns are Crafting (out in a machine), Scheduled (still to push) and Stored (already in the CPU).
-  - The search box filters as you type, and **Hide finished** hides rows with nothing left to craft: finished ones and ones that are only Stored.
+  - The search box filters as you type, and **Hide finished** hides rows with nothing left to craft: finished ones and ones that are only Stored. It starts On (0.8.6 or later); click it to turn it off.
   - Click a row to look up its recipe in JEI.
   - Hold Shift while hovering a row to see its details: exact amounts, status explanation and when it last changed.
   - Scroll with the mouse wheel, or drag the scrollbar on the right edge. Clicking the scrollbar track jumps to that spot.
