@@ -1,0 +1,22 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="requesterbackoff"
+version="${mod_version}"
+displayName="ME Requester Backoff (server only)"
+authors="Project Infinity"
+# Server only: no network channel and no registry entries, so clients without it join as before.
+displayTest="IGNORE_SERVER_VERSION"
+description='''
+An ME Requester row whose craft has missing items waits longer after each failed try, up to 20 minutes.
+'''
+
+# Exact version on purpose: the hooks were written against these classes.
+[[dependencies.requesterbackoff]]
+modId="merequester"
+mandatory=true
+versionRange="[1.20.1-1.2.1]"
+ordering="AFTER"
+side="BOTH"
