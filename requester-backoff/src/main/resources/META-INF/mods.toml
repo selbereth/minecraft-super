@@ -10,7 +10,8 @@ authors="Project Infinity"
 # Server only: no network channel and no registry entries, so clients without it join as before.
 displayTest="IGNORE_SERVER_VERSION"
 description='''
-An ME Requester row whose craft has missing items waits longer after each failed try, up to 20 minutes.
+An ME Requester row whose craft has missing items waits longer after each failed try, up to 20 minutes, and
+stops listing missing items after 5.
 '''
 
 # Exact version on purpose: the hooks were written against these classes.
@@ -18,5 +19,12 @@ An ME Requester row whose craft has missing items waits longer after each failed
 modId="merequester"
 mandatory=true
 versionRange="[1.20.1-1.2.1]"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.requesterbackoff]]
+modId="ae2"
+mandatory=true
+versionRange="[15.4.11]"
 ordering="AFTER"
 side="BOTH"

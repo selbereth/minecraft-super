@@ -4,6 +4,6 @@
   "package": "com.projectinfinity.requesterbackoff.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "requesterbackoff.refmap.json",
-  "mixins": ["MissingStateMixin", "PlanStateMixin"],
+  "mixins": ["CraftingCalculationMixin", "CraftingTreeNodeAccessor", "CraftingTreeNodeMixin", "MissingStateMixin", "PlanStateMixin"],
   "injectors": { "defaultRequire": 1 }
 }
