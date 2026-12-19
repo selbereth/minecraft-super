@@ -3,7 +3,8 @@
 ## Shared vault
 
 Most of the work in this repo is shared between Sam and Nick. They keep each other up to date in the shared
-folder `projects/shared/` of their Basic Memory vaults (`bm_*` tools, project `memory`). This section applies
+folder `projects/shared/` of their vaults (the `vault` connector: load its tools with ToolSearch by searching
+"vault"; the vault's own README says how its paths and tools work, so follow it). This section applies
 only when you are working for Sam or Nick and your session has that vault. For anyone else, skip it.
 
 Before your first answer in a session, read `projects/shared/shared.md` and follow its rules for the folder.
