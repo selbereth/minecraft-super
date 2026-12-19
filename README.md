@@ -37,6 +37,7 @@ The repo is public, so reading it needs no GitHub account. Only people who push 
 | `patches/ae2wtlib` | `ae2wtlib` | 15.3.3-forge | CLIENT ONLY | `7971d2c81c6df120647c1900adcb75d9aca0972f878aed6eccd63317c8fb9800` | Terminal tabs and JEI "+" for the wireless terminal (jar, source patch, notes) |
 | `patches/ae2wtlib` | `ae2wtlib` | 15.3.3-forge | **SERVER ONLY** | `963a84574d2cd03e72932323f59e0a65b355224304338c6a74dbe549dac5d320` | Restock no longer trims stacks put on Crazy AE2 Addons research pedestals (jar, patcher source, notes). Not tested in game |
 | `patches/extendedae_plus` | `extendedae_plus` | 1.6.3 | Client and server | `96309a3dd41730784014340e091e992cdc747dd4aea80fca26dc853f8597cbc0` | Pattern search filter (the "only matching" view keeps one empty slot per machine, client only, not yet tested in game), Super Assembler reload fix, JEI middle-click for level-emitter items (jar, source patch, notes). Middle-click order verified in game |
+| `patches/ftbquests-ae2-title` | none (pack file, not a jar) | Project Infinity 0.1 `en_us.json` | Client | `9b9ba3c3c8c8dbc11dd26055d944fab50eda2332889506083c2bb5656c22adf1` (the patch file) | One-line fix so the Applied Energistics 2 quest chapter title can turn green when complete. Not a mod: the updater skips it, apply it by hand (patch and notes). Not yet seen in game |
 
 ## Ready-to-install jars (`releases/`)
 

@@ -1,0 +1,11 @@
+--- a/kubejs/assets/ftbquestlocalizer/lang/en_us.json
++++ b/kubejs/assets/ftbquestlocalizer/lang/en_us.json
+@@ -572,7 +572,7 @@
+   "ftbquests.chapter.applied_energistics_2.quest9.description2": "The \u0026bME Glass Cable\u0026r can carry 8 channels which for a small setup is enough but you will need more than that down the line.",
+   "ftbquests.chapter.applied_energistics_2.quest9.description3": "Go take a look at the quest above this one to understand channels.",
+   "ftbquests.chapter.applied_energistics_2.quest9.description4": "They are available in many colors, which will stop them from connecting to other colors.",
+-  "ftbquests.chapter.applied_energistics_2.title": "\u00263Applied Energistics 2\u0026r",
++  "ftbquests.chapter.applied_energistics_2.title": "Applied Energistics 2",
+   "ftbquests.chapter.avaritia.quest1.description1": "This can be used as a normal \u00266crafting table\u0026r, or crafted for \u00266crafting table storage\u0026r, similar to blocks of \u0026bDiamond\u0026r and \u0026egold.\u0026r",
+   "ftbquests.chapter.avaritia.quest10.description1": "Made at the \u0026cNether table\u0026r these can be used to craft a block which provides \u0026aEterna\u0026r to \u0026dEnchanting tables\u0026r.",
+   "ftbquests.chapter.avaritia.quest11.description1": "Same old \u0026dnetherite,\u0026r though it can be obtained in new ways.",
