@@ -97,6 +97,8 @@ $wanted = @()
 foreach ($row in (Get-TableRows $readme 'Patched mods')) {
     $folder = Get-Code $row[0]
     if ($row[3] -notmatch '^client') { continue }
+    # Pack-file patches (not jars) are applied by hand; the updater skips them.
+    if ($row[2] -match '^none' -or $row[1] -match '^none') { Write-Output "SKIPPED (not a jar, apply by hand): $folder"; continue }
     # A folder can hold a client and a server jar, so take the one with the row's SHA-256.
     $sha = Get-Code $row[4]
     $jars = @(Get-ChildItem (Join-Path $repo $folder) -Filter *.jar | Where-Object { (Get-Sha $_.FullName) -eq $sha })
