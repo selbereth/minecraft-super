@@ -27,6 +27,7 @@ import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.InputEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
 
 /** Opens the nearby chests one at a time and shift-clicks matching items into each. */
 public class Dumper {
@@ -78,6 +79,11 @@ public class Dumper {
     }
 
     @SubscribeEvent
+    public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+        Net.serverHasMod = false;
+    }
+
+    @SubscribeEvent
     public void onMouse(InputEvent.MouseInputEvent event) {
         if (key.isPressed()) start();
     }
@@ -86,6 +92,10 @@ public class Dumper {
         Minecraft mc = Minecraft.getMinecraft();
         if (running || mc.thePlayer == null || mc.currentScreen != null) return;
         player = mc.thePlayer;
+        if (Net.serverHasMod) { // the server does the moving, and reaches farther
+            Net.CHANNEL.sendToServer(new Net.Request(new Settings(configFile)));
+            return;
+        }
         if (player.isSneaking()) {
             say("Stop sneaking first.");
             return;
