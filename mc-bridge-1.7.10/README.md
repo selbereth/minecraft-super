@@ -13,8 +13,9 @@ controlling the player, and every `server_*` tool.
 
 - The jar builds. It needs Java 17 or newer.
 - The MCP server was run on its own: setup, `initialize`, `tools/list` and the log and crash tools work.
-- **Not yet run inside a game**, so `game_status`, `get_player_view`, the inventory tools and
-  `take_screenshot` are untested.
+- Checked in a running game on 2026-12-31: `game_status`, `get_player_view`, `get_inventory`,
+  `take_screenshot` and `read_log` return live data.
+- Not yet tried in game: `get_held_item`, `list_crash_reports`, `read_crash_report`.
 
 ## Build
 
