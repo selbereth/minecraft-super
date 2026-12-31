@@ -1,0 +1,9 @@
+[
+  {
+    "modid": "mcbridge",
+    "name": "MC Bridge",
+    "description": "MCP server and local bridge in one jar, so that Claude can see the running game.",
+    "version": "${modVersion}",
+    "mcversion": "1.7.10"
+  }
+]

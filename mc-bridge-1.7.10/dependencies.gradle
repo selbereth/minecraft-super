@@ -1,0 +1,21 @@
+configurations {
+    mcpLibrary { transitive = false }
+}
+
+dependencies {
+    // The MCP server runs outside the game under a plain Java, with this Gson beside it.
+    // The mod's game half must keep to what the game's own, older Gson has.
+    mcpLibrary('com.google.code.gson:gson:2.10')
+}
+
+tasks.named('jar', Jar).configure {
+    from(configurations.mcpLibrary) {
+        into 'mcbridge-lib'
+        rename { 'gson.jar' }
+    }
+}
+
+// GTNH runs on Java 17 and newer, so the jar must not need the newest one that built it.
+afterEvaluate {
+    tasks.named('compileJava', JavaCompile).configure { options.release = 17 }
+}
