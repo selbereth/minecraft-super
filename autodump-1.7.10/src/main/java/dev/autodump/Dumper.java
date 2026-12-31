@@ -10,6 +10,7 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityClientPlayerMP;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
@@ -52,13 +53,28 @@ public class Dumper {
 
     Dumper(File configFile) {
         this.configFile = configFile;
-        new Settings(configFile); // writes the file on first start
+        settings = new Settings(configFile); // writes the file on first start
         ClientRegistry.registerKeyBinding(key);
     }
 
     @SubscribeEvent
     public void onKey(InputEvent.KeyInputEvent event) {
-        if (key.isPressed()) start();
+        if (key.isPressed() || ctrlShortcut()) start();
+    }
+
+    /** Ctrl plus the configured key. Ctrl+Q would also throw the held stack, so that press is used up here. */
+    private boolean ctrlShortcut() {
+        Minecraft mc = Minecraft.getMinecraft();
+        int pressed = Keyboard.getEventKey();
+        if (mc.currentScreen != null || settings.ctrlKey == Keyboard.KEY_NONE || pressed != settings.ctrlKey
+            || !Keyboard.getEventKeyState() || !GuiScreen.isCtrlKeyDown()) return false;
+        KeyBinding drop = mc.gameSettings.keyBindDrop;
+        if (drop.getKeyCode() == pressed) {
+            while (drop.isPressed()) {
+                // drained before the game acts on it
+            }
+        }
+        return true;
     }
 
     @SubscribeEvent

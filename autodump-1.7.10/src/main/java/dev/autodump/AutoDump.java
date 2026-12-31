@@ -8,7 +8,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 @Mod(modid = "autodump", name = "Auto Dump", version = AutoDump.VERSION, acceptableRemoteVersions = "*")
 public class AutoDump {
 
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.1.1";
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {

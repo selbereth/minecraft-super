@@ -2,7 +2,8 @@
 
 A client-only mod. One key moves your items into nearby chests that already hold the same item.
 
-Bind the key under Options > Controls > Auto Dump ("Dump into nearby chests"); it starts unbound.
+Press Ctrl+Q (the `ctrlKey` setting; a change applies after the next dump or a restart). A second,
+plain key can be bound under Options > Controls > Auto Dump; it starts unbound.
 
 ## Settings
 
@@ -33,5 +34,5 @@ Bind the key under Options > Controls > Auto Dump ("Dump into nearby chests"); i
 With JDK 25:
 
 ```powershell
-$env:VERSION = "0.1.0"; .\gradlew.bat build
+$env:VERSION = "0.1.1"; .\gradlew.bat build
 ```

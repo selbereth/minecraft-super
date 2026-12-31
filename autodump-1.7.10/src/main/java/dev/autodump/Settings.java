@@ -3,17 +3,21 @@ package dev.autodump;
 import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.config.Configuration;
 
+import org.lwjgl.input.Keyboard;
+
 /** config/autodump.cfg, read again on every key press so edits apply without a restart. */
 final class Settings {
 
     final int range;
     final boolean includeHotbar;
+    final int ctrlKey;
     private final boolean matchDamage;
     private final boolean matchNbt;
     private final Set<String> ignoreDamage;
@@ -27,6 +31,8 @@ final class Settings {
             "How many blocks away to look for chests. The game only lets you open a chest within about 8 blocks,"
                 + " so farther ones are reported and skipped.");
         includeHotbar = config.getBoolean("includeHotbar", "general", true, "Also dump the hotbar.");
+        ctrlKey = Keyboard.getKeyIndex(config.getString("ctrlKey", "general", "Q",
+            "Hold Ctrl and press this key to dump. NONE turns the shortcut off.").trim().toUpperCase(Locale.ROOT));
         matchDamage = config.getBoolean("matchDamage", "matching", true,
             "The chest must hold the same variant (damage value). GregTech materials differ only by this.");
         matchNbt = config.getBoolean("matchNbt", "matching", true,
