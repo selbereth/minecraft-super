@@ -1,0 +1,9 @@
+[
+  {
+    "modid": "autodump",
+    "name": "Auto Dump",
+    "description": "A key that moves your items into nearby chests that already hold them.",
+    "version": "${modVersion}",
+    "mcversion": "1.7.10"
+  }
+]
