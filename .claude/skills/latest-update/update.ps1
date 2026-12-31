@@ -69,8 +69,8 @@ if (-not $Instance) {
     if ((Test-Path $saved) -and ((Get-Content $saved -Raw) -match '(?m)^Minecraft instance:\s*(.+?)\s*$')) {
         $Instance = $Matches[1]
     } else {
-        $found = @(Get-ChildItem (Join-Path $env:USERPROFILE 'curseforge\minecraft\Instances') -Directory -Filter '*Project Infinity*' -ErrorAction SilentlyContinue)
-        if ($found.Count -ne 1) { Stop-Update "found $($found.Count) Project Infinity instances. Pass -Instance <path>." }
+        $found = @(Get-ChildItem (Join-Path $env:USERPROFILE 'curseforge\minecraft\Instances') -Directory -Filter '*GT New Horizons*' -ErrorAction SilentlyContinue)
+        if ($found.Count -ne 1) { Stop-Update "found $($found.Count) GT New Horizons instances. Pass -Instance <path>." }
         $Instance = $found[0].FullName
     }
 }
