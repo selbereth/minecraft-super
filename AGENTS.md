@@ -47,6 +47,11 @@ asked to send changes upstream, push straight to the listed branch:
 Every push to `main` of `mc-bridge` publishes a public release. `ae2-status-ui` belongs to `moerderin` and its
 `main` is protected, so this rule does not cover it.
 
+## Server-side mods are optional
+
+Any server-side mod or part we make must be optional: players without it can still join the server and play
+normally.
+
 ## Share what you install
 
 This applies to everyone using this repo. As soon as you put a new or changed file of ours on a player's
