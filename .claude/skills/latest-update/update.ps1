@@ -1,5 +1,6 @@
 # Pulls this repo and installs its client jars into a Minecraft instance.
-# The rules are in AGENTS.md, "Give me the latest update". Which jars to install comes from the README tables.
+# For GT New Horizons (Minecraft 1.7.10). The rules are in AGENTS.md, "Give me the latest update".
+# Which jars to install comes from the README table.
 # Exit code: 0 done, 1 something needs attention, 2 could not run.
 param(
     [string]$Instance,
@@ -24,26 +25,14 @@ function Read-ZipText($zip, $name) {
     try { $reader.ReadToEnd() } finally { $reader.Dispose() }
 }
 
-# Mod ids and version of a jar, from META-INF/mods.toml.
-function Get-ModInfo($path) {
+# Mod ids of a jar, from mcmod.info (Forge 1.7.10). The file is often not strict JSON, so don't parse it.
+function Get-ModIds($path) {
     # Share everything, so a jar that a running game holds can still be read.
     $stream = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite, Delete')
     try {
         $zip = New-Object System.IO.Compression.ZipArchive($stream)
-        $toml = Read-ZipText $zip 'META-INF/mods.toml'
-        $ids = @()
-        $version = $null
-        if ($toml) {
-            foreach ($block in ($toml -split '\[\[mods\]\]' | Select-Object -Skip 1)) {
-                $block = ($block -split '(?m)^\s*\[')[0]
-                if ($block -match '(?m)^\s*modId\s*=\s*["'']([^"'']+)') { $ids += $Matches[1] }
-                if (-not $version -and $block -match '(?m)^\s*version\s*=\s*["'']([^"'']+)') { $version = $Matches[1] }
-            }
-            if ($version -like '*${*' -and (Read-ZipText $zip 'META-INF/MANIFEST.MF') -match 'Implementation-Version:\s*(\S+)') {
-                $version = $Matches[1]
-            }
-        }
-        [pscustomobject]@{ Ids = $ids; Version = $version }
+        $info = Read-ZipText $zip 'mcmod.info'
+        if ($info) { [regex]::Matches($info, '(?i)"modid"\s*:\s*"([^"]+)"') | ForEach-Object { $_.Groups[1].Value } }
     } finally { $stream.Dispose() }
 }
 
@@ -92,32 +81,25 @@ $after = git -C $repo rev-parse HEAD
 Write-Output "Repo: $($before.Substring(0,7)) -> $($after.Substring(0,7))"
 
 # 3. What the README says a client gets.
+# Columns: Jar | Mod id | SHA-256 | Side | Server needs it | Source
 $readme = Get-Content (Join-Path $repo 'README.md') -Encoding UTF8
 $wanted = @()
-foreach ($row in (Get-TableRows $readme 'Patched mods')) {
-    $folder = Get-Code $row[0]
-    if ($row[3] -notmatch '^client') { continue }
-    # Pack-file patches (not jars) are applied by hand; the updater skips them.
-    if ($row[2] -match '^none' -or $row[1] -match '^none') { Write-Output "SKIPPED (not a jar, apply by hand): $folder"; continue }
-    # A folder can hold a client and a server jar, so take the one with the row's SHA-256.
-    $sha = Get-Code $row[4]
-    $jars = @(Get-ChildItem (Join-Path $repo $folder) -Filter *.jar | Where-Object { (Get-Sha $_.FullName) -eq $sha })
-    if (-not $jars) { Stop-Update "no jar in $folder has the SHA-256 in its README row." }
-    $wanted += [pscustomobject]@{ Id = Get-Code $row[1]; Jar = $jars[0].FullName; Sha = $sha; Replaces = $row[2] }
-}
 foreach ($row in (Get-TableRows $readme 'Ready-to-install jars')) {
-    $jar = Get-Code $row[0]
-    if (-not $jar -or $row[2] -notmatch '^client') { continue }
-    $wanted += [pscustomobject]@{ Id = Get-Code $row[1]; Jar = Join-Path $repo $jar; Sha = Get-Code $row[3]; Replaces = $null }
+    if ($row[3] -notmatch '^client') { continue }
+    if ($row[0] -notmatch '\]\(([^)]+\.jar)\)') { Stop-Update "no jar link in README row: $($row[0])" }
+    $jar = Join-Path $repo $Matches[1]
+    if (-not (Test-Path -LiteralPath $jar)) { Stop-Update "README.md links a missing jar: $jar" }
+    $wanted += [pscustomobject]@{ Id = Get-Code $row[1]; Jar = $jar; Sha = Get-Code $row[2] }
 }
+if (-not $wanted) { Stop-Update 'README.md lists no client jars.' }
 
 # 4. What is installed.
 $installed = @()
 $problems = 0
 foreach ($file in (Get-ChildItem -LiteralPath $mods -Filter *.jar -File)) {
-    try { $info = Get-ModInfo $file.FullName }
+    try { $ids = @(Get-ModIds $file.FullName) }
     catch { Write-Output "WARNING: could not read $($file.Name)"; continue }
-    $installed += [pscustomobject]@{ File = $file; Ids = $info.Ids; Version = $info.Version }
+    $installed += [pscustomobject]@{ File = $file; Ids = $ids }
 }
 
 # 5. Install.
@@ -125,25 +107,14 @@ $backup = Join-Path $Instance ('backup-' + (Get-Date -Format 'yyyy-MM-dd-HHmmss'
 $changed = 0
 foreach ($w in $wanted) {
     $name = Split-Path $w.Jar -Leaf
-    $info = Get-ModInfo $w.Jar
-    if ((Get-Sha $w.Jar) -ne $w.Sha -or $info.Ids -notcontains $w.Id -or $name -like '*SERVERONLY*') {
+    $ids = @(Get-ModIds $w.Jar)
+    if ((Get-Sha $w.Jar) -ne $w.Sha -or $ids -notcontains $w.Id -or $name -like '*SERVERONLY*') {
         Write-Output "PROBLEM $($w.Id): $name does not match its README row. Not installed."
         $problems++; continue
     }
     $have = @($installed | Where-Object { $_.Ids -contains $w.Id })
     $same = @($have | Where-Object { (Get-Sha $_.File.FullName) -eq $w.Sha })
     if ($have.Count -eq 1 -and $same.Count -eq 1) { Write-Output "OK      $($w.Id)"; continue }
-    if ($w.Replaces) {
-        if (-not $have) {
-            Write-Output "SKIP    $($w.Id): the mod it patches is not installed."
-            continue
-        }
-        $other = @($have | Where-Object { $_.Version -ne $w.Replaces -and $_.Version -notlike "$($w.Replaces)-*" })
-        if ($other) {
-            Write-Output "PROBLEM $($w.Id): installed version $($other[0].Version), the patch is for $($w.Replaces). Not installed."
-            $problems++; continue
-        }
-    }
     $old = ($have | ForEach-Object { $_.File.Name }) -join ', '
     if (-not $old) { $old = 'nothing' }
     if ($DryRun) { Write-Output "WOULD   $($w.Id): $old -> $name"; $changed++; continue }
@@ -154,7 +125,7 @@ foreach ($w in $wanted) {
             New-Item -ItemType Directory -Force $backup | Out-Null
             $to = Join-Path $backup $h.File.Name
             [System.IO.File]::Move($h.File.FullName, $to)
-            $moved += [pscustomobject]@{ From = $h.File.FullName; To = $to; Version = $h.Version }
+            $moved += [pscustomobject]@{ From = $h.File.FullName; To = $to }
         }
         [System.IO.File]::Copy($w.Jar, (Join-Path $mods $name), $false)
     } catch {
@@ -165,8 +136,7 @@ foreach ($w in $wanted) {
     }
     foreach ($m in $moved) {
         $file = Split-Path $m.From -Leaf
-        $stock = if ($w.Replaces -and ($file -like "*$($w.Replaces).jar" -or $file -like "*$($m.Version).jar")) { ' (stock jar)' } else { '' }
-        Add-Content (Join-Path $backup 'notes.txt') "$($w.Id): $file$stock, replaced by $name"
+        Add-Content (Join-Path $backup 'notes.txt') "$($w.Id): $file, replaced by $name"
     }
     Write-Output "UPDATED $($w.Id): $old -> $name"
     $changed++
@@ -174,7 +144,7 @@ foreach ($w in $wanted) {
 
 # 6. Report.
 $projects = @(git -C $repo diff --name-only $before $after | ForEach-Object { ($_ -split '/')[0] } |
-    Where-Object { $_ -match '^(mc-bridge|ae-all-pattern|ae2-status-ui)' } | Sort-Object -Unique)
+    Where-Object { $_ -match '-1\.7\.10$' } | Sort-Object -Unique)
 if (-not $projects) { $projects = @('none') }
 Write-Output "Projects changed by this pull: $($projects -join ', ')"
 if (-not $changed) { Write-Output 'Nothing to install.' }

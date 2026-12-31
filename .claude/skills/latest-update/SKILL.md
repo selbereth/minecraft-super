@@ -1,6 +1,6 @@
 ---
 name: latest-update
-description: Pull the latest changes of this repo and install them into the player's Minecraft instance. Use for "give me the latest update", "get the latest updates", "update me" and similar.
+description: Pull the latest changes of this repo and install them into the player's GT New Horizons (Minecraft 1.7.10) instance. Use for "give me the latest update", "get the latest updates", "update me" and similar.
 ---
 
 # Latest update
