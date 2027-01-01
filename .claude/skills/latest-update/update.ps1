@@ -36,6 +36,19 @@ function Get-ModIds($path) {
     } finally { $stream.Dispose() }
 }
 
+# Our patched copies of pack mods, and the pack version each was made from. One is only installed over that
+# version (or an earlier build of ours on it), so a pack update is never downgraded.
+$patched = @{ findit = '1.4.9' }
+
+function Get-ModVersion($path) {
+    $stream = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite, Delete')
+    try {
+        $zip = New-Object System.IO.Compression.ZipArchive($stream)
+        $info = Read-ZipText $zip 'mcmod.info'
+        if ($info -and $info -match '(?i)"version"\s*:\s*"([^"]+)"') { $Matches[1] }
+    } finally { $stream.Dispose() }
+}
+
 # Rows of the table under a README heading, as arrays of cells.
 function Get-TableRows($lines, $heading) {
     $inside = $false
@@ -115,6 +128,16 @@ foreach ($w in $wanted) {
     $have = @($installed | Where-Object { $_.Ids -contains $w.Id })
     $same = @($have | Where-Object { (Get-Sha $_.File.FullName) -eq $w.Sha })
     if ($have.Count -eq 1 -and $same.Count -eq 1) { Write-Output "OK      $($w.Id)"; continue }
+    if ($patched.ContainsKey($w.Id)) {
+        $base = $patched[$w.Id]
+        $versions = @($have | ForEach-Object { Get-ModVersion $_.File.FullName })
+        $other = @($versions | Where-Object { $_ -ne $base -and $_ -notlike "$base-*" })
+        if (-not $have -or $other) {
+            $found = if ($have) { "version $($other -join ', ')" } else { 'no copy of it' }
+            Write-Output "PROBLEM $($w.Id): our jar patches $base, this instance has $found. Not installed."
+            $problems++; continue
+        }
+    }
     $old = ($have | ForEach-Object { $_.File.Name }) -join ', '
     if (-not $old) { $old = 'nothing' }
     if ($DryRun) { Write-Output "WOULD   $($w.Id): $old -> $name"; $changed++; continue }

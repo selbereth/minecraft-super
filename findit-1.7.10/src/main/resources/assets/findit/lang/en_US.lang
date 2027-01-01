@@ -1,0 +1,5 @@
+nei.options.keys.gui.findit=Find-It Keys
+nei.options.keys.gui.findit.find_block=Search For Block Nearby
+nei.options.keys.gui.findit.find_item=Search For Item In Nearby Inventories
+findit.group.unsupported=This server's FindIt cannot search item groups; searching only for the item shown.
+findit.group.truncated=Too many items to send: searching the first %s of %s in this group.
