@@ -51,9 +51,8 @@ Stop the server, remove `mcbridge-0.2.0.jar` from `mods/` and start it again. To
 
 ## Status
 
-The jar builds, and a chest read passed on a local dev server (with a Java 8 build of the same source). The three
-server tools (`server_status`, `server_block` and `server_scan_region`) have not yet been tried over the network or
-on a real server, so try the Test steps when a restart and a rollback are convenient.
+The jar builds. On 2027-01-01, `server_block` and `server_scan_region` from 0.2.0 worked over the network on a real
+server. The other Test steps have not all been run.
 
-Known issue in 0.2.0: item counts for Drawers, barrels and similar big storage can be wrong. A fix (0.2.1) is not yet
-published.
+Known issue in 0.2.0: item counts for Drawers, barrels and similar big storage can be wrong. The fix (0.2.1) is in the
+published 0.3.0 jar, but has not been run on a server.
