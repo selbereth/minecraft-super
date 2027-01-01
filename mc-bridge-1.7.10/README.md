@@ -130,9 +130,13 @@ Limits:
   view and page scroll, the inventory sort settings (ModularUI 2), opening the inventory, look, walk, jump, `go_to`,
   `stop_player`, the notice. Sneak failed. The cause, found in the code of the mods and of SDL: Controlling ignores a
   binding on Shift or Ctrl unless the keyboard reads it as down, and SDL releases an injected Shift at every frame.
-  The jar now holds the key and re-holds it just before the player moves; this has **not** been tried in any game. The first ModularUI click after the pointer moved hit the widget under the
+  The jar now holds the key and re-holds it just before the player moves; this has not been tried in any game at that point (see below). The first ModularUI click after the pointer moved hit the widget under the
   old position; the jar now waits 2 ticks before a press or scroll, which has **not** been tried in game. Not tried:
   the stop key, GregTech machine and AE2 screens, drag splitting, mining, placing and attacking in the pack.
+- GT New Horizons, 0.5.0, window unfocused, real server, on 2027-01-01: sneak now works (1.3 blocks against 4.3
+  walking in 20 ticks), a ModularUI 2 tab click with no earlier move, drag splitting (9 into 3, 3, 3), a GregTech
+  coke oven screen, drop and pick up, hotbar, place and break a torch, `press_binding` (`key.inventory`), swimming
+  with `go_to`. Not tried: the stop key, AE2 screens, attacking.
 - The same source, downgraded to Java 8, loaded on a dev dedicated server. The released Java 17 jar has not been
   loaded on a server.
 - In single player, vanilla pauses an unfocused game between actions. A teleport or command sent meanwhile takes

@@ -1,9 +1,9 @@
 ---
 name: restart-minecraft
-description: Restart the GT New Horizons game client and rejoin the multiplayer server. Use when the user asks to restart, relaunch or reboot Minecraft or the game, to rejoin or reconnect to the server with a fresh client, or to restart so a new mod jar or config change loads.
+description: Start or restart the GT New Horizons game client and join the multiplayer server. Use when the user asks to start, open, launch, restart, relaunch or reboot Minecraft or the game, to rejoin or reconnect to the server with a fresh client, or to restart so a new mod jar or config change loads.
 ---
 
-# Restart Minecraft and rejoin the server
+# Start or restart Minecraft and join the server
 
 Restarts the **client** only. It does not restart the server. Windows only.
 
@@ -40,10 +40,30 @@ To swap a mod jar or edit a config, run the script in the background with `-Hold
 
 ## Game not running
 
-The script needs a running game to copy the launch arguments from. Start it first: ask the user to press **Play** on the GT New Horizons instance in CurseForge, or, if they want you to do it, use computer use on CurseForge. Then join from the main menu with Multiplayer, or run the script once the main menu is up.
+Run `start.ps1`, the same way as above:
+
+```powershell
+& .\.claude\skills\restart-minecraft\start.ps1
+```
+
+It needs no clicks. It opens `curseforge://launch-game?instanceId=<guid>&gameId=432` (the guid is in the
+instance's `minecraftinstance.json`), so CurseForge starts the game with the player's own login. Once the game
+process appears, it runs `restart.ps1 -Force`, which closes that early start and starts it again with `--server`
+and `--port`. It then reports as `restart.ps1` does.
+
+The server is the last one in `logs/latest.log`. Use `-ServerName "<name in the server list>"` or `-Server <host>
+-Port <port>` to choose another. `-Instance "<path>"` chooses the instance; `-DryRun` starts nothing.
+
+| Output starts with | What to do |
+|---|---|
+| `ALREADY_RUNNING` | Use `restart.ps1`. |
+| `NOT_LAUNCHED` | Look at CurseForge: it may be signed out or updating, or set to use the Minecraft Launcher. Never type a password for the player. |
+| `NO_INSTANCE`, `NO_SERVER`, `BAD_SERVER` | Do what the message says. |
+
+Tried on 2027-01-01 with CurseForge already open. Starting with CurseForge closed has not been tried.
 
 ## Limits
 
-- The game started this way is not tracked by CurseForge, so its Play button stays active. Don't press it while the game is open.
+- A game started by either script is not tracked by CurseForge, so its Play button stays active. Don't press it while the game is open.
 - It is started from the agent's shell, so quitting or updating the Claude app may close it.
 - The saved login is reused. If the server rejects the session, start the game from CurseForge instead.
