@@ -33,6 +33,12 @@ doesn't load its tools, but you can still use them from here. Don't tell the pla
   See [mc-bridge-1.7.10/README.md](mc-bridge-1.7.10/README.md) for what is and isn't ported.
 - Never read, print or commit `mcbridge\token.txt`.
 
+## "Restart Minecraft"
+
+To restart the game client and rejoin the server, including after installing a jar, use the `restart-minecraft`
+skill ([.claude/skills/restart-minecraft/SKILL.md](.claude/skills/restart-minecraft/SKILL.md)). Only do it when
+the player asks: it disconnects them.
+
 ## Archived projects
 
 Everything for the earlier Minecraft version, including the subtree projects, is in `archive/`. It is not installed
