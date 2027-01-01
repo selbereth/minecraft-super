@@ -8,18 +8,20 @@ three read-only `server_*` tools, and from 0.4.0 `move_items`. Players without t
 without it.
 
 Tools (client): `game_status`, `get_player_view`, `get_inventory`, `get_held_item`, `take_screenshot`,
-`read_log`, `list_crash_reports`, `read_crash_report`, `run_command`.
+`read_log`, `list_crash_reports`, `read_crash_report`, `run_command`, and, from 0.5.0,
+`control_player`, `use_screen`, `stop_player` (see [Player control](#player-control)).
 
 Tools (server, optional): `server_status`, `server_block`, `server_scan_region`, `move_items`. See
 [SERVER-INSTALL.md](SERVER-INSTALL.md).
 
 Not ported yet: blocks and areas on the client, entities, recipes (NEI, GregTech), quests (BetterQuesting), AE2,
-controlling the player other than by slash command, and any server tool other than the four above.
+and any server tool other than the four above.
 
 ## Running commands
 
 `run_command` (0.3.0) sends one slash command from your game, as if you had typed it in chat, and returns the chat
-lines that arrive in the next 1.5 seconds. It and `move_items` are the only tools that can change anything.
+lines that arrive in the next 1.5 seconds. It, `move_items` and player control are the only tools that can change
+anything.
 
 - **On by default.** To switch it off, set `runCommands=false` in the `client` section of your `config/mcbridge.cfg`
   and restart the game.
@@ -28,6 +30,45 @@ lines that arrive in the next 1.5 seconds. It and `move_items` are the only tool
 - It needs no server mod and no server change.
 - A session that was already open does not list a new tool. Reconnect the `mc-bridge` server (`/mcp`) or start a
   new session after the game has started once with the new jar.
+
+## Player control
+
+Added in 0.5.0 (see [Status](#status) for what was tried). Client only: it needs no server mod and no server
+change.
+
+**Off by default.** To switch it on, set `playerControl=true` in the `client` section of `config/mcbridge.cfg` and
+restart the game. While it is off, `control_player` and `use_screen` refuse.
+
+**Stop key:** Backspace by default (Options, Controls, "MC Bridge"). It ends the running action and releases every
+key and button, also with a screen open. While an action runs, "MC Bridge is controlling you" is shown on screen.
+`stop_player` and `mcbridge/DISABLE` stop it too.
+
+- `control_player`: movement keys, sneak, sprint, jump, attack and use (held or one click), turning or `look_at` a
+  point, hotbar slot, drop, open the inventory, press any key binding, and `go_to {x,y,z,range,sprint}`.
+- `go_to` walks, steps, jumps, drops at most 3 blocks and swims, over loaded chunks. It never digs, places or opens
+  doors, and treats unknown modded blocks as obstacles. It reports `arrived`, `no path`, `unloaded` or `stuck`.
+- `use_screen`: click, drag, move, scroll, key, text, wait and inventory `slot` clicks, with Shift, Ctrl and Alt.
+  A click with `double: true`
+  is a double click. Replies list the screen's vanilla buttons, text fields and slots. It also works on the main menu. Widgets that
+  mods draw themselves (ModularUI, NEI, AE2 panels) are not listed: take a screenshot and click their position.
+- `stop_player`: stop at once.
+
+Limits:
+
+- One action at a time. `control_player` holds at most 600 ticks (30 s), `use_screen` takes at most 50 steps and 600
+  ticks, `go_to` at most 6000 ticks (5 min). A call waits up to 10 s; `control_player {"wait":true}` waits longer.
+- It ends on death, on leaving the world (unless it is menu input) and, for movement and `go_to`, when a screen opens.
+- It never uses the system's mouse or keyboard and does not need window focus.
+- With `runCommands=false`, `use_screen` refuses Enter on a chat line starting `/` and clicks on chat lines that run
+  a command. Buttons of other mods that send commands themselves are not covered.
+- Holding `sneak` or `sprint` also makes the bound Shift, Ctrl or Alt key read as down, which the Controlling mod
+  (in GT New Horizons) requires. Not yet tried in game. Mod hotkeys that are a combination, such as Ctrl and a letter,
+  may not respond to `press_binding`.
+- With the window in the background, the game opens its pause menu between actions. The next action closes it.
+- In a screen, `slot` replies and screenshots show where things are. A drag from a filled slot with an empty cursor
+  leaves the stack on the cursor, as a real mouse does; click the target slot to put it down.
+- `press_binding` presses the binding and sends Forge's input event. A mod hotkey that reads the keyboard directly
+  does not see it; try a `use_screen` `key` step.
 
 ## Server side
 
@@ -79,15 +120,36 @@ lines that arrive in the next 1.5 seconds. It and `move_items` are the only tool
   run and one move of an NBT stack there and back worked. Not tried live: refusals, claims, `moveItems=false`, and
   a 0.4.0 client with an older server.
 
+- Player control was tried on 2027-01-01 over MCP in a dev client (LWJGL 2, Java 8 build of the same source, vanilla
+  only): menu and world creation clicks, typing, inventory, chest, crafting table and creative screens (left, right,
+  shift, double and middle clicks, drags, scroll, keys), chat, `slot` steps, movement, jump, look, mine, place,
+  `stop_player`, `go_to`, the notice, off by default, and menus and mining with the window unfocused. Not tried:
+  lwjgl3ify, mod screens and the stop key (see the next two points for what came later).
+- GT New Horizons (lwjgl3ify 3.1.0, window unfocused, real server) on 2027-01-01: pause menu, death screen
+  (Respawn), inventory clicks (coordinates and `slot`), right and shift clicks, a crafting table, NEI search, recipe
+  view and page scroll, the inventory sort settings (ModularUI 2), opening the inventory, look, walk, jump, `go_to`,
+  `stop_player`, the notice. Sneak failed. The cause, found in the code of the mods and of SDL: Controlling ignores a
+  binding on Shift or Ctrl unless the keyboard reads it as down, and SDL releases an injected Shift at every frame.
+  The jar now holds the key and re-holds it just before the player moves; this has **not** been tried in any game. The first ModularUI click after the pointer moved hit the widget under the
+  old position; the jar now waits 2 ticks before a press or scroll, which has **not** been tried in game. Not tried:
+  the stop key, GregTech machine and AE2 screens, drag splitting, mining, placing and attacking in the pack.
+- The same source, downgraded to Java 8, loaded on a dev dedicated server. The released Java 17 jar has not been
+  loaded on a server.
+- In single player, vanilla pauses an unfocused game between actions. A teleport or command sent meanwhile takes
+  effect at the next action and can override its turn. Servers do not pause.
+
 ## Build
 
 With JDK 25:
 
 ```powershell
-$env:VERSION = "0.4.0"; .\gradlew.bat build
+$env:VERSION = "0.5.0"; .\gradlew.bat build --no-daemon
 ```
 
-The mod jar is `build\libs\mcbridge-0.4.0.jar` (not the `-dev` or `-sources` one). The version also
+Keep `--no-daemon`: a reused Gradle daemon once built a jar whose Minecraft names were not obfuscated, which fails
+in the game with `NoSuchMethodError`.
+
+The mod jar is `build\libs\mcbridge-0.5.0.jar` (not the `-dev` or `-sources` one). The version also
 lives in `McBridge.VERSION`; keep the two the same.
 
 ## Install

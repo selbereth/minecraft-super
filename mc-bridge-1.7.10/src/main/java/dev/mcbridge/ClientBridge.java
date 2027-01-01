@@ -26,6 +26,7 @@ public final class ClientBridge {
             FMLCommonHandler.instance().bus().register(new ClientBridge());
             MinecraftForge.EVENT_BUS.register(new CommandRunner());
             readCommandSetting(configFile);
+            ActionRunner.start(game, configFile);
             BridgeServer.start(game);
         } catch (Throwable t) {
             McBridge.LOGGER.error("MC Bridge failed to start; the game continues without it", t);

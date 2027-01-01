@@ -1,10 +1,12 @@
 package dev.mcbridge;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.opengl.Display;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -26,7 +28,8 @@ import java.util.concurrent.Callable;
 
 /**
  * Local HTTP endpoint for the MCP bridge. Loopback only, bearer-token protected. Every route only
- * reads, except /command (see {@link CommandRunner}) and /server/move. Every touch of game state is queued onto the game thread.
+ * reads, except /command (see {@link CommandRunner}), /server/move, and /control, /screen and /stop (see
+ * {@link ActionRunner}). Every touch of game state is queued onto the game thread.
  */
 public final class BridgeServer {
     private static final int FIRST_PORT = 25599;
@@ -62,7 +65,8 @@ public final class BridgeServer {
             return;
         }
         s.createContext("/", BridgeServer::handle);
-        s.setExecutor(Executors.newFixedThreadPool(4, r -> {
+        // Unbounded, so that stop_player is never queued behind requests that wait for an action.
+        s.setExecutor(Executors.newCachedThreadPool(r -> {
             Thread t = new Thread(r, "mcbridge-http");
             t.setDaemon(true);
             return t;
@@ -111,6 +115,15 @@ public final class BridgeServer {
                 case "/player" -> out = onGameThread(GameReader::player);
                 case "/inventory" -> out = onGameThread(() -> GameReader.inventory(q.containsKey("held_only")));
                 case "/screenshot" -> out = ScreenCapture.take(q);
+                case "/control" -> out = control(toolArgs(ex));
+                case "/screen" -> {
+                    JsonObject args = toolArgs(ex);
+                    out = ActionRunner.run(() -> ScreenControl.create(args));
+                }
+                case "/stop" -> {
+                    requirePost(ex);
+                    out = ActionRunner.stopByRequest();
+                }
                 case "/command" -> {
                     if (!ex.getRequestMethod().equals("POST")) throw new IllegalArgumentException("use POST");
                     byte[] body = ex.getRequestBody().readNBytes(MAX_BODY_BYTES);
@@ -144,6 +157,35 @@ public final class BridgeServer {
         }
     }
 
+    private static JsonObject control(JsonObject args) throws Exception {
+        if (Args.bool(args, "wait", false)) {
+            if (args.entrySet().size() > 1) throw new IllegalArgumentException("give wait alone");
+            return ActionRunner.await();
+        }
+        if (Args.has(args, "go_to")) {
+            if (args.entrySet().size() > 1) throw new IllegalArgumentException("give go_to alone");
+            return ActionRunner.run(() -> GoTo.create(Args.object(args, "go_to")));
+        }
+        return ActionRunner.run(() -> PlayerControl.create(args));
+    }
+
+    private static void requirePost(HttpExchange ex) {
+        if (!ex.getRequestMethod().equals("POST")) throw new IllegalArgumentException("use POST");
+    }
+
+    /** The tool's arguments, sent as one JSON object in the form field "args". */
+    private static JsonObject toolArgs(HttpExchange ex) throws IOException {
+        requirePost(ex);
+        byte[] body = ex.getRequestBody().readNBytes(MAX_BODY_BYTES);
+        String text = parseQuery(new String(body, StandardCharsets.UTF_8)).get("args");
+        if (text == null) return new JsonObject();
+        try {
+            return new JsonParser().parse(text).getAsJsonObject();
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("the arguments are not a JSON object");
+        }
+    }
+
     private static JsonObject status() {
         Minecraft mc = Minecraft.getMinecraft();
         JsonObject o = new JsonObject();
@@ -151,6 +193,9 @@ public final class BridgeServer {
         o.add("minecraft", new JsonPrimitive("1.7.10"));
         o.addProperty("in_world", mc.theWorld != null && mc.thePlayer != null);
         o.addProperty("screen", mc.currentScreen == null ? null : mc.currentScreen.getClass().getName());
+        o.addProperty("window_focused", Display.isActive());
+        o.addProperty("player_control", ActionRunner.enabled);
+        o.addProperty("running", ActionRunner.running());
         return o;
     }
 

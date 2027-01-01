@@ -6,8 +6,9 @@ The mod is optional. Players without it can still join and play. Players who hav
 server's blocks and chests. From 0.4.0, ops can also move stacks between chests (`move_items`). Only ops can do
 this by default.
 
-The current jar is [0.4.0](https://raw.githubusercontent.com/selbereth/minecraft-super/main/releases/mc-bridge-1.7.10/mcbridge-0.4.0.jar),
-SHA-256 `af8e53b9b59232528abdaf6139984d13f2901fa7b494d7645b57bf9661a04974`. Install it as described below in place of
+The current jar is [0.5.0](https://raw.githubusercontent.com/selbereth/minecraft-super/main/releases/mc-bridge-1.7.10/mcbridge-0.5.0.jar),
+SHA-256 `55bab9a709b15003f2a0396519f19f9d70a274c2df8564f497e6819bcd04472d`. The server part is the same as in 0.4.0, so a
+server with 0.4.0 does not need it. Install it as described below in place of
 0.2.0.
 
 ## File

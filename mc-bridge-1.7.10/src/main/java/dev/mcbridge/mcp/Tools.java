@@ -42,6 +42,9 @@ final class Tools {
         tools.put("get_held_item", a -> mod.get("/inventory", params().put("held_only", "1"), 10));
         tools.put("take_screenshot", a -> mod.get("/screenshot", params().copy(a, "width"), 20));
         tools.put("run_command", a -> mod.post("/command", params().copy(a, "command"), 20));
+        tools.put("control_player", a -> mod.post("/control", params().put("args", a.toString()), 20));
+        tools.put("use_screen", a -> mod.post("/screen", params().put("args", a.toString()), 20));
+        tools.put("stop_player", a -> mod.post("/stop", params(), 10));
         tools.put("server_status", a -> mod.get("/server/status", params(), 20));
         tools.put("server_block", a -> mod.get("/server/block",
                 params().copy(a, "x", "y", "z", "dimension", "offset"), 20));
