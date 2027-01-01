@@ -14,4 +14,4 @@ Mods and tools for our servers. Everything for the earlier Minecraft version is 
 
 `mcbridge` 0.3.0: adds `run_command`, which sends slash commands as you and is **on by default** (`runCommands=false` in `config/mcbridge.cfg` switches it off). `run_command` and reads from a 0.2.0 server worked in game on 2027-01-01. It includes the 0.2.1 paged scans and stored counts for big storage, which have not been run on a server. `autodump` 0.2.0 has not yet been run inside a game or on a server.
 
-`findit` 1.4.9-group.1: a patched copy of the pack's FindIt 1.4.9. T on a collapsed NEI group finds any item of that group. The updater installs it only over FindIt 1.4.9. It builds and the game starts and joins a server with it, but group search has **not been tested in game or on a server** yet.
+`findit` 1.4.9-group.1: a patched copy of the pack's FindIt 1.4.9. T on a collapsed NEI group finds any item of that group. The updater installs it only over FindIt 1.4.9. A dedicated server and a client both start with it and the client joins, but group search itself has **not been tried in game** yet.
