@@ -48,6 +48,8 @@ final class Tools {
         tools.put("server_scan_region", a -> mod.get("/server/region",
                 params().copy(a, "x1", "y1", "z1", "x2", "y2", "z2", "dimension",
                         "contents", "per_inventory", "offset"), 20));
+        tools.put("move_items", a -> mod.post("/server/move",
+                params().copy(a, "moves", "from", "to", "dimension", "dry_run"), 20));
         tools.put("read_log", files::readLog);
         tools.put("list_crash_reports", a -> files.listCrashReports());
         tools.put("read_crash_report", files::readCrashReport);

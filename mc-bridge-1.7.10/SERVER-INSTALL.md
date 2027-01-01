@@ -3,7 +3,12 @@
 For whoever (person or agent) manages a GT New Horizons (Minecraft 1.7.10) server.
 
 The mod is optional. Players without it can still join and play. Players who have it can let Claude look at the
-server's blocks and chests, read-only. Only ops can do this by default.
+server's blocks and chests. From 0.4.0, ops can also move stacks between chests (`move_items`). Only ops can do
+this by default.
+
+The current jar is [0.4.0](https://raw.githubusercontent.com/selbereth/minecraft-super/main/releases/mc-bridge-1.7.10/mcbridge-0.4.0.jar),
+SHA-256 `af8e53b9b59232528abdaf6139984d13f2901fa7b494d7645b57bf9661a04974`. Install it as described below in place of
+0.2.0.
 
 ## File
 
@@ -28,6 +33,7 @@ The first start creates `config/mcbridge.cfg`. Its `server` section has:
 - `enabled` (default `true`): `false` switches the server side off.
 - `allowNonOps` (default `false`): `true` also answers players who are not op. They could then read any loaded
   block and chest, so leave it `false` unless you mean it.
+- `moveItems` (default `true`, 0.4.0): `false` stops ops moving items between chests.
 - `opLevel` (default `2`, 1 to 4): the permission level that counts as op.
 
 Settings are read when a player joins, so an edit applies at the next join. A restart is not needed for that.

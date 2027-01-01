@@ -27,8 +27,9 @@ import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.config.Configuration;
 
 /**
- * What the server answers. Nothing here changes the world, loads a chunk or runs a command. By
- * default only ops are answered. Everything runs on the server thread.
+ * What the server answers. Only "move" (see {@link ChestMover}) changes the world, and only for ops.
+ * Nothing loads a chunk or runs a command. By default only ops are answered. Everything runs on the
+ * server thread.
  */
 public final class ServerApi {
     static final int MAX_REGION_VOLUME = 262_144;
@@ -49,6 +50,7 @@ public final class ServerApi {
     private static volatile boolean settingsStale = true;
     private static volatile boolean enabled = true;
     private static volatile boolean allowNonOps;
+    private static volatile boolean moveItems = true;
     private static volatile int opLevel = 2;
 
     ServerApi(File configFile) {
@@ -61,6 +63,8 @@ public final class ServerApi {
         enabled = config.getBoolean("enabled", "server", true, "Server only: answer MC Bridge requests at all.");
         allowNonOps = config.getBoolean("allowNonOps", "server", false,
                 "Server only: also answer players who are not op. They could then read any loaded block and chest.");
+        moveItems = config.getBoolean("moveItems", "server", true,
+                "Server only: let ops move stacks between chests with the move_items tool.");
         opLevel = config.getInt("opLevel", "server", 2, 1, 4, "Server only: permission level that counts as op.");
         if (config.hasChanged()) config.save();
     }
@@ -124,6 +128,17 @@ public final class ServerApi {
                 out.addProperty("enabled", enabled);
                 out.addProperty("you_are_op", isOp);
                 out.addProperty("you_may_read", enabled && (isOp || allowNonOps));
+                out.addProperty("you_may_move", enabled && moveItems && isOp);
+            } else if (request.op.equals("move")) {
+                if (!enabled) throw new IllegalArgumentException("MC Bridge is switched off on this server");
+                if (!moveItems) {
+                    throw new IllegalArgumentException("moving items is switched off on this server "
+                            + "(moveItems in the server's config/mcbridge.cfg)");
+                }
+                // allowNonOps is about reading. Moving is always for ops only.
+                if (!isOp) throw new IllegalArgumentException("only ops may move items through MC Bridge");
+                if (!args.has("dimension")) args.addProperty("dimension", player.dimension);
+                out = ChestMover.move(player, args);
             } else {
                 if (!enabled) throw new IllegalArgumentException("MC Bridge is switched off on this server");
                 if (!isOp && !allowNonOps) {
@@ -286,7 +301,7 @@ public final class ServerApi {
         }
     }
 
-    private static boolean flag(JsonObject args, String name) {
+    static boolean flag(JsonObject args, String name) {
         return args.has(name) && "true".equalsIgnoreCase(args.get(name).getAsString());
     }
 
@@ -392,7 +407,7 @@ public final class ServerApi {
         return o;
     }
 
-    private static int integer(JsonObject args, String name) {
+    static int integer(JsonObject args, String name) {
         if (!args.has(name)) throw new IllegalArgumentException("missing " + name);
         try {
             return Integer.parseInt(args.get(name).getAsString().trim());

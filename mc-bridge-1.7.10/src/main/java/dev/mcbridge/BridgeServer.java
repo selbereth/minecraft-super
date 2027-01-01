@@ -26,7 +26,7 @@ import java.util.concurrent.Callable;
 
 /**
  * Local HTTP endpoint for the MCP bridge. Loopback only, bearer-token protected. Every route only
- * reads, except /command (see {@link CommandRunner}). Every touch of game state is queued onto the game thread.
+ * reads, except /command (see {@link CommandRunner}) and /server/move. Every touch of game state is queued onto the game thread.
  */
 public final class BridgeServer {
     private static final int FIRST_PORT = 25599;
@@ -115,6 +115,11 @@ public final class BridgeServer {
                     if (!ex.getRequestMethod().equals("POST")) throw new IllegalArgumentException("use POST");
                     byte[] body = ex.getRequestBody().readNBytes(MAX_BODY_BYTES);
                     out = CommandRunner.run(parseQuery(new String(body, StandardCharsets.UTF_8)).get("command"));
+                }
+                case "/server/move" -> {
+                    if (!ex.getRequestMethod().equals("POST")) throw new IllegalArgumentException("use POST");
+                    byte[] body = ex.getRequestBody().readNBytes(MAX_BODY_BYTES);
+                    out = ServerBridge.read("move", parseQuery(new String(body, StandardCharsets.UTF_8)));
                 }
                 case "/server/status" -> out = ServerBridge.read("status", q);
                 case "/server/block" -> out = ServerBridge.read("block", q);

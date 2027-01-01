@@ -26,6 +26,10 @@ final class ServerBridge {
             o.addProperty("note", "This server does not have the MC Bridge mod. The other tools still work.");
             return o;
         }
+        if (op.equals("move") && olderThanMove(Net.serverVersion)) {
+            throw new IllegalArgumentException("the server has MC Bridge " + Net.serverVersion
+                    + "; move_items needs 0.4.0 or newer on it");
+        }
         JsonObject args = new JsonObject();
         q.forEach(args::addProperty);
         if (op.equals("block") && !args.has("x") && !args.has("y") && !args.has("z")) {
@@ -49,9 +53,19 @@ final class ServerBridge {
             o.addProperty("available", true);
             return o;
         } catch (TimeoutException e) {
-            throw new IllegalArgumentException("the server did not answer in 5s (is a single-player game paused?)");
+            throw new IllegalArgumentException("the server did not answer in 5s (is a single-player game paused?)"
+                    + (op.equals("move") ? ". The moves may still happen: read the chests before trying again" : ""));
         } finally {
             Net.PENDING.remove(id);
+        }
+    }
+
+    private static boolean olderThanMove(String version) {
+        String[] parts = version.split("[.]");
+        try {
+            return parts.length > 1 && Integer.parseInt(parts[0]) == 0 && Integer.parseInt(parts[1]) < 4;
+        } catch (NumberFormatException e) {
+            return false; // let the server answer for itself
         }
     }
 
