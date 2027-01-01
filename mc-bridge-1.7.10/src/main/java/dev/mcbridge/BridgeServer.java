@@ -26,7 +26,7 @@ import java.util.concurrent.Callable;
 
 /**
  * Local HTTP endpoint for the MCP bridge. Loopback only, bearer-token protected. Every route only
- * reads. Every touch of game state is queued onto the game thread.
+ * reads, except /command (see {@link CommandRunner}). Every touch of game state is queued onto the game thread.
  */
 public final class BridgeServer {
     private static final int FIRST_PORT = 25599;
@@ -111,6 +111,14 @@ public final class BridgeServer {
                 case "/player" -> out = onGameThread(GameReader::player);
                 case "/inventory" -> out = onGameThread(() -> GameReader.inventory(q.containsKey("held_only")));
                 case "/screenshot" -> out = ScreenCapture.take(q);
+                case "/command" -> {
+                    if (!ex.getRequestMethod().equals("POST")) throw new IllegalArgumentException("use POST");
+                    byte[] body = ex.getRequestBody().readNBytes(MAX_BODY_BYTES);
+                    out = CommandRunner.run(parseQuery(new String(body, StandardCharsets.UTF_8)).get("command"));
+                }
+                case "/server/status" -> out = ServerBridge.read("status", q);
+                case "/server/block" -> out = ServerBridge.read("block", q);
+                case "/server/region" -> out = ServerBridge.read("region", q);
                 default -> {
                     send(ex, 404, error("unknown endpoint " + path));
                     return;

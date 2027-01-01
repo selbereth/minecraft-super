@@ -3,8 +3,10 @@ package dev.mcbridge;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
 import dev.mcbridge.mcp.McpSetup;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.config.Configuration;
 
 import java.io.File;
@@ -22,6 +24,8 @@ public final class ClientBridge {
         // Never let a bridge failure take the game down.
         try {
             FMLCommonHandler.instance().bus().register(new ClientBridge());
+            MinecraftForge.EVENT_BUS.register(new CommandRunner());
+            readCommandSetting(configFile);
             BridgeServer.start(game);
         } catch (Throwable t) {
             McBridge.LOGGER.error("MC Bridge failed to start; the game continues without it", t);
@@ -31,6 +35,13 @@ public final class ClientBridge {
         } catch (Throwable t) {
             McBridge.LOGGER.error("MC Bridge could not set up its MCP server", t);
         }
+    }
+
+    private static void readCommandSetting(File configFile) {
+        Configuration config = new Configuration(configFile);
+        CommandRunner.enabled = config.getBoolean("runCommands", "client", true,
+                "Let the run_command tool send slash commands as you, with your own permissions.");
+        if (config.hasChanged()) config.save();
     }
 
     /** Puts the MCP server that Claude starts in place. See {@link McpSetup}. */
@@ -46,6 +57,17 @@ public final class ClientBridge {
             if (message.startsWith("!")) McBridge.LOGGER.warn("MC Bridge: {}", message.substring(1));
             else McBridge.LOGGER.info("MC Bridge: {}", message);
         }
+    }
+
+    // A server with the mod says so after each join, so forget the last one first.
+    @SubscribeEvent
+    public void onJoin(FMLNetworkEvent.ClientConnectedToServerEvent event) {
+        Net.serverVersion = null;
+    }
+
+    @SubscribeEvent
+    public void onLeave(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+        Net.serverVersion = null;
     }
 
     static void onGameThread(FutureTask<?> task) {

@@ -41,6 +41,13 @@ final class Tools {
         tools.put("get_inventory", a -> mod.get("/inventory", params(), 10));
         tools.put("get_held_item", a -> mod.get("/inventory", params().put("held_only", "1"), 10));
         tools.put("take_screenshot", a -> mod.get("/screenshot", params().copy(a, "width"), 20));
+        tools.put("run_command", a -> mod.post("/command", params().copy(a, "command"), 20));
+        tools.put("server_status", a -> mod.get("/server/status", params(), 20));
+        tools.put("server_block", a -> mod.get("/server/block",
+                params().copy(a, "x", "y", "z", "dimension", "offset"), 20));
+        tools.put("server_scan_region", a -> mod.get("/server/region",
+                params().copy(a, "x1", "y1", "z1", "x2", "y2", "z2", "dimension",
+                        "contents", "per_inventory", "offset"), 20));
         tools.put("read_log", files::readLog);
         tools.put("list_crash_reports", a -> files.listCrashReports());
         tools.put("read_crash_report", files::readCrashReport);
