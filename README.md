@@ -2,6 +2,24 @@
 
 Mods and tools for our servers. Everything for the earlier Minecraft version is in [archive/](archive/README.md).
 
+## Players on the map
+
+The pack's JourneyMap is the "fairplay" build, which hides other players on multiplayer. The "unlimited" build of
+the same version shows players near you on the in-game map (and nearby mobs and animals). It is client only and
+optional. We don't keep the jar in this repo: it is an unchanged third-party mod, downloaded from its authors.
+
+As part of "give me the latest update", after the script:
+
+1. In the instance's `mods\` folder, find `journeymap-1.7.10-<version>-fairplay.jar`. If the unlimited jar is there
+   instead, there is nothing to do.
+2. Tell the player what the change does, then ask before downloading: the file is
+   `journeymap-1.7.10-<version>-unlimited.jar` (about 9 MB) from
+   `https://github.com/TeamJM/journeymap-legacy/releases/tag/<version>`. Use the same version as the fairplay jar.
+   For 5.2.24 the SHA-256 is `3c4bd4824733917003c1fe0f808baef08cc0eb69fe9ba482b3efc34cb9d674e2`.
+3. Download it and check the SHA-256 against the release. Move the fairplay jar into a dated backup folder next to
+   `mods\`, then copy the unlimited jar in. Never leave both. If the fairplay jar is in use, change nothing and say so.
+4. It takes effect at the next game start. A pack update can put fairplay back, so check each time.
+
 ## Ready-to-install jars (Minecraft 1.7.10, GT New Horizons)
 
 | Jar | Mod id | SHA-256 | Side | Server needs it | Source |

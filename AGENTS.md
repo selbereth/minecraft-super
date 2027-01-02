@@ -101,3 +101,4 @@ When a player says this, or a variant such as "give me the latest updates", "get
 7. Report which `*-1.7.10` projects changed since the last pull. Do not build them.
 8. Tell the player what was installed, and how to roll back (copy the backed-up jar into `mods\` and remove the
    new one).
+9. Do the [Players on the map](README.md#players-on-the-map) step. The update script does not do it.

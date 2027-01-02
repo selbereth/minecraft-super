@@ -13,6 +13,8 @@ latest update": pull, compare, back up, install and report. Don't repeat its ste
 Then tell the player, briefly, what it printed: the `UPDATED` and `PROBLEM` lines, changed projects, and how
 to roll back. If every mod is `OK`, say they are up to date.
 
+Then do the **Players on the map** step in `README.md`. The script does not do it.
+
 Only when needed:
 
 - It can't find the instance: ask the player for the path, run again with `-Instance "<path>"`, and remember it.
