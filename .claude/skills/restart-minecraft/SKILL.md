@@ -62,6 +62,12 @@ The server is the last one in `logs/latest.log`. Use `-ServerName "<name in the 
 
 Tried on 2027-01-01 with CurseForge already open. Starting with CurseForge closed has not been tried.
 
+## Desktop shortcut
+
+`play.ps1` is for a player's own desktop shortcut, so they can get into the game without an agent. It runs
+`start.ps1`, only brings the window to the front if the game is already open, and keeps its console open on a
+failure. The shortcut's target is `pwsh.exe` with `-NoProfile -File "<repo>\.claude\skills\restart-minecraft\play.ps1"`.
+
 ## Limits
 
 - A game started by either script is not tracked by CurseForge, so its Play button stays active. Don't press it while the game is open.
